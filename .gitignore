@@ -1,0 +1,8 @@
+.build/
+.swiftpm/
+DerivedData/
+Reports/
+xcuserdata/
+*.xcuserstate
+Chagok/Local.xcconfig
+.DS_Store
