@@ -1,0 +1,3 @@
+GOOGLE_CLIENT_ID = REPLACE.apps.googleusercontent.com
+GOOGLE_URL_SCHEME = com.googleusercontent.apps.REPLACE
+#include? "Local.xcconfig"

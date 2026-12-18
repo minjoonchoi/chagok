@@ -1,0 +1,355 @@
+import SwiftUI
+import UIKit
+
+private final class FocusedField: UITextField {
+    var requestFocus = false
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil, requestFocus else { return }
+        requestFocus = false
+        DispatchQueue.main.async { [weak self] in _ = self?.becomeFirstResponder() }
+    }
+}
+
+// Keep the caret after the same number of digits when separators move.
+struct WonField: UIViewRepresentable {
+    @Binding var digits: String
+    var focus = true
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func makeUIView(context: Context) -> UITextField {
+        let field = FocusedField()
+        field.keyboardType = .numberPad
+        field.placeholder = "0"
+        field.accessibilityLabel = "금액"
+        field.accessibilityIdentifier = "won"
+        field.delegate = context.coordinator
+        field.adjustsFontForContentSizeCategory = true
+        field.font = UIFontMetrics(forTextStyle: .title1).scaledFont(
+            for: .monospacedDigitSystemFont(ofSize: 29, weight: .semibold))
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.requestFocus = focus
+        return field
+    }
+    func updateUIView(_ uiView: UITextField, context: Context) {
+        context.coordinator.parent = self
+        let value = Int64(digits)?.comma ?? digits
+        if uiView.text != value { uiView.text = value }
+    }
+    @MainActor final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: WonField
+        init(_ parent: WonField) { self.parent = parent }
+        func textField(
+            _ field: UITextField, shouldChangeCharactersIn range: NSRange, replacementString raw: String
+        ) -> Bool {
+            let text = field.text ?? ""
+            let replacement = raw.filter { $0.isASCII && $0.isNumber }
+            if !raw.isEmpty && replacement.isEmpty { return false }
+            var edit = range
+            guard let r = Range(edit, in: text) else { return false }
+            if raw.isEmpty && text[r] == "," && range.location > 0 {
+                edit.location -= 1
+                edit.length += 1
+            }
+            guard let span = Range(edit, in: text) else { return false }
+            let count = text[..<span.lowerBound].filter(\.isNumber).count + replacement.count
+            let digits = String(
+                text.replacingCharacters(in: span, with: replacement).filter(\.isNumber).prefix(20))
+            let formatted = Int64(digits)?.comma ?? digits
+            parent.digits = Int64(digits).map { String($0) } ?? digits
+            field.text = formatted
+            var offset = 0
+            var seen = 0
+            for ch in formatted {
+                if seen >= count { break }
+                if ch.isNumber { seen += 1 }
+                offset += 1
+            }
+            if let pos = field.position(from: field.beginningOfDocument, offset: offset) {
+                field.selectedTextRange = field.textRange(from: pos, to: pos)
+            }
+            return false
+        }
+    }
+}
+
+struct EntryEditor: View {
+    @Environment(Wallet.self) private var state
+    @Environment(\.dismiss) private var dismiss
+    let entry: Entry
+    @State private var row: Entry
+    @State private var digits: String
+    @Environment(\.chagokTheme) private var theme
+    @State private var expanded = false
+    @State private var remember = false
+    @State private var saving = false
+    @State private var error: String?
+    @State private var discard = false
+    @State private var deleting = false
+    @State private var refunding = false
+    @State private var selectedCategory = false
+    @State private var typedMethod = false
+    @State private var findOriginal = false
+    @FocusState private var merchantFocus: Bool
+
+    init(entry: Entry) {
+        self.entry = entry
+        _expanded = State(initialValue: entry.proposal?.warnings.contains("날짜 확인") == true)
+        _row = State(initialValue: entry)
+        _digits = State(initialValue: entry.amount.map { String($0) } ?? "")
+    }
+    private var proposed: Bool { entry.proposal != nil || (existing && !entry.confirmed) }
+    private var existing: Bool { state.book.item(row.id) != nil }
+    private var dirty: Bool { row != entry || digits != (entry.amount.map { String($0) } ?? "") || remember }
+    private var valid: Bool {
+        guard let n = Int64(digits) else { return false }
+        return n > 0 && n <= .limit
+    }
+    private var suggestions: [Entry] {
+        var used = Set<String>()
+        return Array(
+            state.book.rows.filter { $0.confirmed && !$0.merchant.isEmpty && $0.kind == row.kind }
+                .sorted { $0.date > $1.date }.filter { used.insert($0.key).inserted }.prefix(6))
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if proposed {
+                    Section {
+                        Text(entry.proposalContext).font(.footnote)
+                        if entry.review == .duplicate { Text("수정하면 별도 거래로 검토해요.").font(.footnote) }
+                        if let notes = entry.proposal?.warnings, !notes.isEmpty {
+                            Text(notes.joined(separator: " · ")).font(.footnote.bold())
+                        }
+                    } footer: {
+                        Text("적용 후 거래 제안에서 확정해 주세요.")
+                    }
+                }
+                Section {
+                    HStack {
+                        WonField(
+                            digits: $digits,
+                            focus: !existing || row.amount == nil
+                                || (proposed
+                                    && (row.review == .amount
+                                        || (row.review == .ready && row.proposal?.warnings.isEmpty == true
+                                            && row.kind != .refund)))
+                        ).frame(minHeight: 54)
+                            .id(row.id)
+                        Text("원").font(.title2.bold()).foregroundStyle(theme.ink)
+                    }.listRowBackground(theme.wash)
+                    if !valid && !digits.isEmpty {
+                        Text(LedgerError.amount.rawValue).font(.footnote).foregroundStyle(.red)
+                    }
+                    if row.kind == .refund { refundLink } else { fields }
+                }
+                Section {
+                    DisclosureGroup("더 입력하기", isExpanded: $expanded) {
+                        DatePicker("거래 일시", selection: $row.date, in: ...Date())
+                            .onChange(of: row.date) { row.estimated = false }
+                        TextField(
+                            "결제수단 별칭",
+                            text: Binding(
+                                get: { row.method },
+                                set: {
+                                    row.method = $0
+                                    typedMethod = true
+                                }))
+                        TextField("메모 · 이 기기에만 저장", text: $row.memo, axis: .vertical)
+                        if row.kind != .refund {
+                            Toggle("고정비", isOn: $row.fixed)
+                            Toggle("통계에서 제외", isOn: $row.excluded)
+                        }
+                    }
+                } footer: {
+                    if existing {
+                        Text(
+                            row.source + " · " + Seoul.text(row.date, "yyyy. M. d. HH:mm")
+                                + (row.estimated ? " (수신 시각 기준)" : ""))
+                    }
+                }
+                if existing && row.kind == .expense && entry.confirmed {
+                    let remaining = state.book.available(row.id)
+                    Section {
+                        Button("환불 기록하기") { refunding = true }
+                            .disabled(remaining <= 0 || dirty)
+                    } footer: {
+                        Text(dirty ? "수정한 내용을 저장한 후 환불을 추가할 수 있어요." : "환불 가능 금액 " + remaining.won)
+                    }
+                }
+                if existing {
+                    Section { Button(proposed ? "제안 제외" : "거래 삭제", role: .destructive) { deleting = true } }
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(
+                proposed ? "제안 수정" : row.kind == .refund ? "환불 기록" : existing ? "거래 수정" : "거래 추가"
+            )
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("취소") { if dirty { discard = true } else { dismiss() } }.disabled(saving)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(proposed ? "적용" : "저장") { persist() }
+                        .disabled(
+                            !valid || saving || (row.kind == .refund && row.original == nil)
+                                || ((row.review == .merchant
+                                    || row.proposal?.warnings.contains("사용처 확인") == true)
+                                    && row.kind == .expense
+                                    && row.merchant.trimmingCharacters(in: .whitespaces).isEmpty)
+                        )
+                        .accessibilityIdentifier("save")
+                }
+            }
+            .interactiveDismissDisabled(dirty || saving)
+            .confirmationDialog("변경사항을 버릴까요?", isPresented: $discard, titleVisibility: .visible) {
+                Button("버리기", role: .destructive) { dismiss() }
+                Button("계속 작성", role: .cancel) {}
+            }
+            .confirmationDialog(
+                proposed ? "제안을 제외할까요?" : "이 거래를 삭제할까요?", isPresented: $deleting, titleVisibility: .visible
+            ) {
+                Button("삭제", role: .destructive) { persist(delete: true) }
+            }
+            .alert("저장하지 못했어요", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } }))
+            {
+                Button("확인", role: .cancel) {}
+            } message: {
+                Text(error ?? "")
+            }
+            .sheet(isPresented: $findOriginal) { OriginalPicker(row: $row) }
+            .sheet(isPresented: $refunding) {
+                EntryEditor(
+                    entry: Entry(
+                        author: row.author, date: Date(), kind: .refund, amount: nil, merchant: row.merchant,
+                        category: row.category, original: row.id))
+            }
+            .onAppear {
+                if (row.review == .merchant || row.proposal?.warnings.contains("사용처 확인") == true)
+                    && row.amount != nil
+                {
+                    merchantFocus = true
+                }
+                if row.kind == .refund && row.original == nil { findOriginal = true }
+            }
+        }
+    }
+
+    @ViewBuilder private var fields: some View {
+        Picker("유형", selection: $row.kind) {
+            ForEach([Kind.expense, .income, .transfer, .settlement], id: \.self) { Text($0.rawValue).tag($0) }
+        }.pickerStyle(.segmented)
+        if !existing && !suggestions.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack {
+                    ForEach(suggestions) { recent in
+                        Button(recent.merchant) {
+                            row.merchant = recent.merchant
+                            if !selectedCategory {
+                                row.category = state.book.prefs.rules[recent.key] ?? recent.category
+                            }
+                            if !typedMethod { row.method = recent.method }
+                        }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+                    }
+                }
+            }
+        }
+        TextField(
+            "사용처 또는 상대방",
+            text: Binding(
+                get: { row.merchant },
+                set: { name in
+                    row.merchant = name
+                    if !selectedCategory { row.category = Parser.classify(name, state.book.prefs.rules) }
+                })
+        ).focused($merchantFocus)
+        Picker(
+            "분류",
+            selection: Binding(
+                get: { row.category },
+                set: {
+                    row.category = $0
+                    selectedCategory = true
+                })
+        ) {
+            ForEach(categories, id: \.self) { Text($0).tag($0) }
+        }
+        if !proposed && selectedCategory && !row.key.isEmpty { Toggle("다음부터 이 사용처에 적용", isOn: $remember) }
+    }
+    @ViewBuilder private var refundLink: some View {
+        Button {
+            findOriginal = true
+        } label: {
+            if let base = state.book.item(row.original) {
+                VStack(alignment: .leading) {
+                    Text(base.display + " · " + Seoul.text(base.date, "M월 d일"))
+                    Text("남은 한도 " + state.book.available(base.id, ignoring: row.id).won).font(.caption)
+                }
+            } else {
+                Text("원거래 찾기")
+            }
+        }
+    }
+    private func persist(delete: Bool = false) {
+        guard !saving else { return }
+        saving = true
+        var target = delete ? entry : row
+        if delete {
+            target.deleted = true
+        } else {
+            target.review = .ready
+            target.duplicateOf = nil
+            target.amount = Int64(digits)
+        }
+        Task {
+            do {
+                try await state.save(
+                    target, remember: !delete && remember,
+                    message: delete ? "제외했어요" : proposed ? "제안을 수정했어요" : "저장했어요")
+                state.editor = nil
+            } catch {
+                self.error = error.localizedDescription
+                saving = false
+            }
+        }
+    }
+}
+private struct OriginalPicker: View {
+    @Environment(Wallet.self) private var state
+    @Environment(\.dismiss) private var dismiss
+    @Binding var row: Entry
+    @State private var query = ""
+    private var matches: [Entry] {
+        state.book.rows.filter {
+            $0.confirmed && $0.kind == .expense && $0.date <= row.date
+                && state.book.available($0.id, ignoring: row.id) > 0
+                && (query.isEmpty || $0.display.localizedCaseInsensitiveContains(query)
+                    || String($0.value).contains(query))
+        }.sorted { a, b in
+            let x = (a.key == row.key ? 2 : 0) + (a.value == row.value ? 1 : 0)
+            let y = (b.key == row.key ? 2 : 0) + (b.value == row.value ? 1 : 0)
+            return x == y ? a.date > b.date : x > y
+        }
+    }
+    var body: some View {
+        NavigationStack {
+            List(matches) { base in
+                Button {
+                    row.original = base.id
+                    dismiss()
+                } label: {
+                    VStack(alignment: .leading) {
+                        Text(base.display + " · " + base.value.won)
+                        Text(Seoul.text(base.date, "yyyy. M. d. HH:mm")).font(.caption)
+                    }
+                }
+            }.searchable(text: $query, prompt: "사용처 또는 금액")
+                .navigationTitle("원거래 선택")
+                .overlay {
+                    if matches.isEmpty { ContentUnavailableView("환불 가능한 거래가 없어요", systemImage: "receipt") }
+                }
+                .toolbar { Button("닫기") { dismiss() } }
+        }
+    }
+}

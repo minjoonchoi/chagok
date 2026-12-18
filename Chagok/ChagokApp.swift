@@ -1,0 +1,181 @@
+import Combine
+import GoogleSignIn
+import SwiftUI
+
+@main struct ChagokApp: App {
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(\.locale, Locale(identifier: "ko_KR"))
+                .environment(\.calendar, Seoul.calendar)
+                .environment(\.timeZone, Seoul.calendar.timeZone)
+                .onOpenURL { url in
+                    if Sync.shared.configured { _ = GIDSignIn.sharedInstance.handle(url) }
+                }
+        }
+    }
+}
+
+struct Feedback: Identifiable {
+    let id = UUID()
+    let message: String
+    var undo: Reversal?
+    var jump: Date?
+}
+
+@MainActor @Observable final class Wallet {
+    var book = Ledger()
+    var month = Seoul.month(Date())
+    var tab = 0
+    var editor: Entry?
+    var filter = Filter()
+    var analysis = Filter()
+    var toast: Feedback?
+    var problem: String?
+    var loaded = false
+    var clock = Date()
+    var historyPath = NavigationPath()
+    var key: String { Seoul.text(month, "yyyy-MM") }
+
+    func refresh() async {
+        do {
+            let next = try await Store.shared.read()
+            if Date() >= Seoul.offset(clock, 1) && month == Seoul.month(clock) {
+                month = Seoul.month(Date())
+            }
+            clock = Date()
+            book = next
+            loaded = true
+        } catch { problem = LedgerError.storage.rawValue }
+    }
+    func save(_ row: Entry, remember: Bool = false, message: String = "저장했어요") async throws {
+        let old = book
+        let isProposal = row.proposal != nil || old.item(row.id)?.confirmed == false
+        let action = try await Store.shared.update { ledger in
+            if isProposal { return try ledger.revise(row) }
+            return try ledger.edit(row, remember: remember)
+        }
+        await refresh()
+        if isProposal {
+            toast = Feedback(message: message, undo: action)
+            return
+        }
+        let jump = !row.deleted && Seoul.month(row.date) != month
+        toast = Feedback(
+            message: (jump ? Seoul.text(row.date, "M월") + "에 기록했어요" : message),
+            undo: action, jump: jump ? row.date : nil)
+        Task { await Sync.shared.run() }
+    }
+    func quick(_ row: Entry, _ message: String) {
+        Task {
+            do { try await save(row, message: message) } catch { problem = error.localizedDescription }
+        }
+    }
+    func configure(_ change: @escaping @Sendable (inout Preferences) -> Void) async throws {
+        try await Store.shared.update { change(&$0.prefs) }
+        await refresh()
+        toast = Feedback(message: "설정을 저장했어요")
+    }
+    func undo(_ action: Reversal) {
+        toast = nil
+        Task {
+            do {
+                try await Store.shared.update { try $0.undo(action) }
+                await refresh()
+                await Sync.shared.run()
+            } catch { problem = error.localizedDescription }
+        }
+    }
+}
+
+struct RootView: View {
+    @AppStorage("haru.theme") private var theme = ChagokTheme.peach
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var state = Wallet()
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityVoiceOverEnabled) private var speaking
+
+    var body: some View {
+        TabView(selection: $state.tab) {
+            Tab("내역", systemImage: "list.bullet.rectangle", value: 0) {
+                NavigationStack(path: $state.historyPath) { HistoryView() }
+            }
+            Tab("분석", systemImage: "chart.bar", value: 1) {
+                NavigationStack { AnalysisView() }
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let info = state.toast {
+                HStack {
+                    Image(
+                        systemName: "checkmark.circle.fill"
+                    ).foregroundStyle(theme.ink).accessibilityHidden(
+                        true)
+                    Text(info.message).font(.subheadline)
+                    Spacer()
+                    if let date = info.jump {
+                        Button("보기") {
+                            state.filter = Filter()
+                            state.month = Seoul.month(date)
+                            state.historyPath = NavigationPath()
+                            state.tab = 0
+                            state.toast = nil
+                        }
+                    }
+                    if let reversal = info.undo { Button("실행 취소") { state.undo(reversal) } }
+                    Button("닫기", systemImage: "xmark") { state.toast = nil }.labelStyle(.iconOnly).frame(
+                        minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.borderless).padding(.horizontal).frame(minHeight: 50)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20)).padding(.horizontal, 10)
+                .transition(reduced ? .identity : .move(edge: .bottom).combined(with: .opacity))
+                .task(id: info.id) {
+                    guard !speaking else { return }
+                    try? await Task.sleep(for: .seconds(6))
+                    if !Task.isCancelled && state.toast?.id == info.id { state.toast = nil }
+                }
+            }
+        }
+        .animation(reduced ? nil : .smooth(duration: 0.22), value: state.toast?.id)
+        .sheet(item: $state.editor) { entry in EntryEditor(entry: entry) }
+        .environment(state)
+        .environment(\.chagokTheme, theme)
+        .tint(theme.ink)
+        .fontDesign(.rounded)
+        .alert(
+            "확인이 필요해요",
+            isPresented: Binding(get: { state.problem != nil }, set: { if !$0 { state.problem = nil } })
+        ) {
+            Button("확인", role: .cancel) {}
+        } message: {
+            Text(state.problem ?? "")
+        }
+        .task(id: phase) {
+            guard phase == .active else { return }
+            await state.refresh()
+            Task { await Sync.shared.run() }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(30)) } catch { break }
+                await state.refresh()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .ledgerChanged).receive(on: RunLoop.main)) { _ in
+            Task { await state.refresh() }
+        }
+    }
+}
+
+#if DEBUG
+    #Preview("내역") {
+        NavigationStack { HistoryView() }.environment(previewWallet())
+    }
+    #Preview("분석 · 다크") {
+        NavigationStack { AnalysisView() }.environment(previewWallet()).preferredColorScheme(.dark)
+    }
+    @MainActor func previewWallet() -> Wallet {
+        let w = Wallet()
+        w.book = (try? Ledger.demo()) ?? Ledger()
+        w.loaded = true
+        return w
+    }
+#endif

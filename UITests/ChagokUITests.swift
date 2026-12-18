@@ -1,0 +1,196 @@
+import XCTest
+
+@MainActor final class ChagokUITests: XCTestCase {
+    private func launch(_ options: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-testStore", "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"] + options
+        app.launch()
+        return app
+    }
+    private func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    func testCashAndFirstLaunch() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["직접 기록하기"].waitForExistence(timeout: 8))
+        capture("01-empty")
+        app.buttons["add"].tap()
+        let field = app.textFields["won"]
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 2) { field.tap() }
+        field.typeText("5000")
+        XCTAssertTrue(app.buttons["save"].isEnabled)
+        capture("02-keypad")
+        app.buttons["save"].tap()
+        XCTAssertTrue(
+            app.buttons.matching(NSPredicate(format: "label CONTAINS '5,000원'")).firstMatch.waitForExistence(
+                timeout: 5))
+        XCTAssertFalse(app.textFields["won"].exists)
+        capture("03-saved")
+    }
+    func testReview() {
+        let app = launch(["-fixtures"])
+        XCTAssertTrue(app.buttons["reviewLink"].waitForExistence(timeout: 6))
+        capture("04-history")
+        app.buttons["reviewLink"].tap()
+        XCTAssertTrue(app.buttons["swipeExclude"].waitForExistence(timeout: 5))
+        capture("05-duplicate")
+        let card = app.descendants(matching: .any)["proposalCard"]
+        card.swipeLeft()
+        XCTAssertTrue(app.buttons["실행 취소"].waitForExistence(timeout: 4))
+        app.buttons["실행 취소"].tap()
+        XCTAssertTrue(app.buttons["swipeExclude"].waitForExistence(timeout: 4))
+    }
+    func testInternalTransfer() {
+        let app = launch(["-fixtures", "-transferPair"])
+        XCTAssertTrue(app.buttons["reviewLink"].waitForExistence(timeout: 6))
+        app.buttons["reviewLink"].tap()
+        XCTAssertTrue(app.staticTexts["내 계좌 간 이체인가요?"].waitForExistence(timeout: 5))
+        capture("15-transfer")
+        app.buttons["내 계좌 이체"].tap()
+        XCTAssertTrue(app.buttons["실행 취소"].waitForExistence(timeout: 5))
+        app.buttons["실행 취소"].tap()
+        XCTAssertTrue(app.staticTexts["내 계좌 간 이체인가요?"].waitForExistence(timeout: 5))
+        app.buttons["toggleReviewMode"].tap()
+        app.buttons["별도 거래"].tap()
+        XCTAssertTrue(app.staticTexts["어떤 입금인가요?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["어떤 송금인가요?"].exists)
+    }
+    func testThemeAndCompactHistory() {
+        let app = launch(["-fixtures"])
+        let total = app.staticTexts["total"]
+        let review = app.buttons["reviewLink"]
+        XCTAssertTrue(review.waitForExistence(timeout: 7))
+        XCTAssertTrue(review.isHittable)
+        let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS '지출' AND label CONTAINS '원'"))
+        XCTAssertTrue(rows.element(boundBy: 1).waitForExistence(timeout: 4))
+        XCTAssertTrue(rows.element(boundBy: 1).isHittable)
+        let sum = total.exists ? total.label : ""
+        app.buttons["설정"].tap()
+        app.descendants(matching: .any)["themePicker"].tap()
+        for id in ["lilac", "mint", "peach"] {
+            let option = app.buttons["theme-" + id]
+            XCTAssertTrue(option.waitForExistence(timeout: 4))
+            option.tap()
+            XCTAssertTrue(option.isSelected)
+            capture("16-theme-" + id)
+        }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        if !sum.isEmpty { XCTAssertEqual(total.label, sum) }
+    }
+    func testProposalReviewAndUndo() {
+        let app = launch(["-fixtures", "-proposals"])
+        let review = app.buttons["reviewLink"]
+        XCTAssertTrue(review.waitForExistence(timeout: 6))
+        review.tap()
+        XCTAssertTrue(app.buttons["toggleReviewMode"].waitForExistence(timeout: 4))
+        app.buttons["toggleReviewMode"].tap()
+        let done = app.buttons["confirmProposals"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertTrue(done.label.contains("2건"))
+        app.buttons["editProposal"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.buttons["save"].label, "적용")
+        app.buttons["save"].tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 4))
+        capture("17-proposal")
+        done.tap()
+        XCTAssertTrue(app.buttons["실행 취소"].waitForExistence(timeout: 4))
+        app.buttons["실행 취소"].tap()
+        XCTAssertTrue(review.waitForExistence(timeout: 4))
+    }
+    func testSwipeRightAndUndo() {
+        let app = launch(["-fixtures", "-proposals"])
+        XCTAssertTrue(app.buttons["reviewLink"].waitForExistence(timeout: 6))
+        app.buttons["reviewLink"].tap()
+        let card = app.descendants(matching: .any)["proposalCard"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        capture("20-swipe")
+        card.swipeRight()
+        XCTAssertTrue(app.staticTexts["남은 제안 1건"].waitForExistence(timeout: 5))
+        app.buttons["실행 취소"].tap()
+        XCTAssertTrue(app.staticTexts["남은 제안 2건"].waitForExistence(timeout: 5))
+        app.buttons["나중에"].tap()
+        app.buttons["swipeConfirm"].tap()
+        XCTAssertTrue(app.buttons["다시 검토하기"].waitForExistence(timeout: 5))
+    }
+    func testPulseAndQuiz() {
+        let app = launch(["-fixtures"])
+        app.tabBars.buttons["분석"].tap()
+        let pulse = app.descendants(matching: .any)["pulseDetails"]
+        XCTAssertTrue(pulse.waitForExistence(timeout: 5))
+        pulse.tap()
+        capture("18-pulse")
+        pulse.tap()
+        let answer = app.buttons["guess-식비"]
+        for _ in 0..<4 where !answer.isHittable { app.swipeUp() }
+        XCTAssertTrue(answer.isHittable)
+        answer.tap()
+        XCTAssertTrue(app.staticTexts["정답이에요!"].waitForExistence(timeout: 4))
+        capture("19-quiz")
+    }
+    func testFood() {
+        let app = launch(["-fixtures"])
+        app.tabBars.buttons["분석"].tap()
+        let link = app.buttons["category-식비"]
+        XCTAssertTrue(link.waitForExistence(timeout: 6))
+        capture("06-analysis")
+        link.tap()
+        XCTAssertTrue(app.navigationBars["식비"].waitForExistence(timeout: 5))
+        capture("07-food")
+    }
+    func testOfflineAndAccessibility() {
+        let app = launch([
+            "-fixtures", "-offline", "-AppleInterfaceStyle", "Dark",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ])
+        XCTAssertTrue(app.buttons["reviewLink"].waitForExistence(timeout: 7))
+        capture("08-dark-accessibility")
+        app.swipeUp()
+        capture("09-accessibility-transactions")
+        app.terminate()
+        let normal = launch(["-fixtures", "-offline"])
+        XCTAssertTrue(normal.buttons["reviewLink"].waitForExistence(timeout: 7))
+        capture("10-offline")
+    }
+    func testGuidedSetupAndResume() {
+        let app = launch([
+            "-mockShortcutLaunch", "-haru.setup.source", "토스", "-haru.setup.manual", "NO",
+            "-haru.setup.attempts", "",
+        ])
+        let guide = app.descendants(matching: .any)["setupEntry"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 5))
+        guide.tap()
+        let start = app.buttons["copySetup"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        capture("11-setup")
+        start.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["setupStatus"].waitForExistence(timeout: 5))
+        capture("12-setup-waiting")
+        app.buttons["연결 방법 다시 선택"].tap()
+        XCTAssertTrue(app.buttons["manualSetup"].waitForExistence(timeout: 5))
+        capture("13-manual")
+    }
+    func testCaptureReviewAndCommit() {
+        let app = launch(["-demoCapture"])
+        let start = app.descendants(matching: .any)["captureImport"]
+        XCTAssertTrue(start.waitForExistence(timeout: 6))
+        start.tap()
+        XCTAssertTrue(app.buttons["toggleReviewMode"].waitForExistence(timeout: 6))
+        app.buttons["toggleReviewMode"].tap()
+        let save = app.buttons["confirmProposals"]
+        XCTAssertTrue(save.waitForExistence(timeout: 6))
+        XCTAssertTrue(save.label.contains("1건"))
+        capture("14-capture")
+        save.tap()
+        XCTAssertTrue(app.buttons["실행 취소"].waitForExistence(timeout: 5))
+        app.buttons["실행 취소"].tap()
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertTrue(save.label.contains("1건"))
+    }
+}

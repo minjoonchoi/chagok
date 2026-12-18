@@ -1,0 +1,173 @@
+import PhotosUI
+import SwiftUI
+import UIKit
+
+struct CaptureView: View {
+    @Environment(\.chagokTheme) private var theme
+    @Environment(Wallet.self) private var state
+    @Environment(\.dismiss) private var dismiss
+    @State private var photos: [PhotosPickerItem] = []
+    @State private var profile = CaptureProfile.automatic
+    @State private var ids: Set<UUID>?
+    @State private var progress = 0
+    @State private var failures: [String] = []
+    @State private var saving = false
+    @State private var error: String?
+    @State private var scanTask: Task<Void, Never>?
+    @State private var sceneHidden = false
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        Group {
+            if let ids {
+                InboxView(initialIDs: ids, photos: photos, failures: failures)
+            } else {
+                List {
+                    Section {
+                        Picker("금융 앱", selection: $profile) {
+                            ForEach(CaptureProfile.allCases) { Text($0.rawValue).tag($0) }
+                        }.disabled(progress > 0)
+                        LabeledContent("연도가 없을 때", value: Seoul.text(state.month, "yyyy년 M월 기준"))
+                        PhotosPicker(
+                            selection: $photos, maxSelectionCount: 10, selectionBehavior: .ordered,
+                            matching: .images
+                        ) {
+                            Label("거래 내역 캡처 선택", systemImage: "photo.on.rectangle.angled").frame(
+                                minHeight: 44)
+                        }.accessibilityIdentifier("choosePhotos").disabled(progress > 0)
+                    } header: {
+                        Text("한 번에 최대 10장")
+                    } footer: {
+                        Text(
+                            "읽은 내역은 거래 제안에 모아 두고 확정한 건만 등록해요. 거래 날짜와 금액이 보이는 한 금융 앱의 사진끼리 선택하세요. 앱 이름이 안 보이면 금융 앱을 직접 고르세요. 기기에서만 분석하며 캡처와 인식 원문은 저장하거나 시트로 보내지 않아요."
+                        )
+                    }
+                    if progress > 0 {
+                        ProgressView(
+                            "사진 \(progress) / \(photos.count) 읽는 중", value: Double(progress - 1),
+                            total: Double(max(1, photos.count)))
+                        Button("분석 중단") {
+                            scanTask?.cancel()
+                            clear()
+                        }
+                    }
+                    ForEach(failures, id: \.self) { note in Text(note).font(.footnote) }
+                    if saving { ProgressView("거래 제안을 모으고 있어요") }
+                }.navigationTitle("캡처 가져오기").navigationBarTitleDisplayMode(.inline)
+            }
+        }
+        .disabled(saving)
+        .onChange(of: photos) { if !photos.isEmpty && ids == nil { readPhotos() } }
+        .onChange(of: phase) { sceneHidden = phase != .active }
+        .onDisappear { scanTask?.cancel() }
+        .alert(
+            "가져오기를 완료하지 못했어요", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })
+        ) {
+            Button("확인", role: .cancel) {}
+        } message: {
+            Text(error ?? "")
+        }
+        .overlay { if sceneHidden { Color(uiColor: .systemBackground).ignoresSafeArea() } }
+        .onAppear {
+            #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-demoCapture") && ids == nil && !saving {
+                    let lines = [
+                        Seoul.text(Date(), "yyyy년 M월 d일"), "봄식당 −12,500원", "봄식당 −12,500원", "김민수 송금 30,000원",
+                    ]
+                    let data = lines.enumerated().map {
+                        CaptureText(text: $0.element, x: 0, y: Double($0.offset) * 0.1, height: 0.04)
+                    }
+                    let batch = CaptureParser.parse(
+                        data, profile: .toss, base: state.month, page: 1, prefs: state.book.prefs)
+                    Task { await stage(batch) }
+                }
+            #endif
+        }
+    }
+    private func clear() {
+        photos = []
+        ids = nil
+        failures = []
+        progress = 0
+    }
+    private func readPhotos() {
+        scanTask?.cancel()
+        progress = 1
+        failures = []
+        let batch = photos
+        let month = state.month
+        scanTask = Task {
+            var rows = [Candidate]()
+            for (i, photo) in batch.enumerated() {
+                guard !Task.isCancelled else { return }
+                progress = i + 1
+                do {
+                    guard let data = try await photo.loadTransferable(type: Data.self) else {
+                        throw CaptureError.unreadable
+                    }
+                    let parsed = try await VisionReader.scan(
+                        data, profile: profile, base: month, page: i + 1, prefs: state.book.prefs)
+                    guard !Task.isCancelled else { return }
+                    if parsed.isEmpty {
+                        failures.append("사진 \(i+1) · 거래를 찾지 못했어요. 날짜·금액이 보이는 더 선명한 캡처로 시도하세요.")
+                    }
+                    rows += parsed
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    failures.append("사진 \(i+1) · " + ((error as? CaptureError) ?? .unreadable).rawValue)
+                }
+            }
+            if rows.isEmpty { photos = [] } else { await stage(rows) }
+            progress = 0
+        }
+    }
+    private func stage(_ rows: [Candidate]) async {
+        guard !saving && !Task.isCancelled else { return }
+        saving = true
+        defer { saving = false }
+        do {
+            let proposed = try await Store.shared.update { try $0.proposeCaptures(rows) }
+            await state.refresh()
+            ids = proposed
+        } catch {
+            self.error = "아직 등록되지 않았어요. 사진을 다시 선택해 주세요."
+            photos = []
+        }
+    }
+}
+
+struct OriginalCaptures: View {
+    let photos: [PhotosPickerItem]
+    @State private var index = 0
+    @State private var image: UIImage?
+    @State private var failed = false
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    var body: some View {
+        NavigationStack {
+            VStack {
+                Picker("사진", selection: $index) {
+                    ForEach(photos.indices, id: \.self) { Text("사진 \($0+1)").tag($0) }
+                }
+                if let image, phase == .active {
+                    ScrollView { Image(uiImage: image).resizable().scaledToFit() }
+                } else if failed {
+                    Text("원본을 열지 못했어요.")
+                } else {
+                    ProgressView()
+                }
+            }.navigationTitle("원본 확인").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("닫기") { dismiss() } } }
+                .task(id: index) {
+                    image = nil
+                    failed = false
+                    guard photos.indices.contains(index) else { return }
+                    let data = try? await photos[index].loadTransferable(type: Data.self)
+                    if !Task.isCancelled {
+                        image = data.flatMap { UIImage(data: $0) }
+                        failed = image == nil
+                    }
+                }
+        }
+    }
+}

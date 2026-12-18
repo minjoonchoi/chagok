@@ -1,0 +1,222 @@
+import SwiftUI
+
+struct HistoryView: View {
+    @Environment(Wallet.self) private var state
+    @AppStorage("haru.setup.attempts") private var attempts = Data()
+    @Environment(\.chagokTheme) private var theme
+    @State private var searching = false
+    var body: some View {
+        @Bindable var model = state
+        let displayed = state.book.list(state.month, state.filter, now: state.clock)
+        let pending = state.book.questions.count
+        List {
+            if !state.loaded {
+                ProgressView("장부 여는 중")
+            } else {
+                if !searching && !state.filter.active {
+                    LedgerSummary(pulse: state.book.pulse(state.month, now: state.clock)).listRowSeparator(
+                        .hidden)
+                }
+                if pending > 0 {
+                    NavigationLink {
+                        InboxView()
+                    } label: {
+                        Label("거래 제안 \(pending)건 · 검토하기", systemImage: "tray.full")
+                            .font(.subheadline.weight(.medium)).foregroundStyle(theme.ink)
+                    }.accessibilityIdentifier("reviewLink")
+                }
+                if let error = state.book.prefs.failure {
+                    NavigationLink {
+                        GoogleView()
+                    } label: {
+                        Label(
+                            error == .offline
+                                ? "이 기기에 저장됨 · 전송 대기 \(state.book.rows.filter(\.pending).count)건"
+                                : error.rawValue,
+                            systemImage: "arrow.triangle.2.circlepath"
+                        ).font(.subheadline)
+                    }
+                }
+                if state.filter.active || searching {
+                    HStack {
+                        let sum = Totals(displayed, include: state.filter.excluded == true)
+                        VStack(alignment: .leading) {
+                            Text("검색 결과 \(displayed.count)건").bold()
+                            Text("순지출 \(sum.spend.won) · 수입 \(sum.income.won)").font(.caption)
+                            if state.filter.excluded == true { Text("통계 제외 거래만 합산").font(.caption) }
+                        }
+                        Spacer()
+                        Button("필터 초기화") {
+                            state.filter = Filter()
+                            searching = false
+                        }.buttonStyle(.borderless)
+                    }
+                }
+                if displayed.isEmpty {
+                    if state.filter.active || searching {
+                        ContentUnavailableView(
+                            "일치하는 거래가 없어요", systemImage: "magnifyingglass",
+                            description: Text("검색어나 필터를 바꿔 보세요."))
+                    } else if !state.book.rows.contains(where: { !$0.deleted }) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("차곡이와 첫 거래를 기록해 볼까요?").font(.title3.bold())
+                            Text("알림을 연결하면 거래 제안을 모아 드려요.").foregroundStyle(.secondary)
+                            Button("직접 기록하기") {
+                                state.editor = Entry(author: state.book.prefs.author, date: Date())
+                            }
+                            .buttonStyle(.bordered).controlSize(.large)
+                        }.padding(.vertical)
+                        if state.book.prefs.lastInput == nil {
+                            NavigationLink(attempts.isEmpty ? "결제 알림으로 제안 받기" : "자동 기록 설정 이어가기") {
+                                SetupView()
+                            }.accessibilityIdentifier("setupEntry")
+                        }
+                    } else if pending > 0 {
+                        Text("제안을 확정하면 이곳에 거래가 보여요.").font(.subheadline).foregroundStyle(.secondary)
+                    } else {
+                        ContentUnavailableView(
+                            "이달은 아직 비어 있어요", systemImage: "calendar",
+                            description: Text("다른 달을 선택하거나 거래를 추가하세요."))
+                    }
+                } else {
+                    DayGroups(rows: displayed, include: state.filter.excluded == true)
+                }
+            }
+        }
+        .listStyle(.plain).navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                NavigationLink {
+                    SettingsView()
+                } label: {
+                    Image(systemName: "gearshape")
+                }
+                .accessibilityLabel("설정")
+            }
+            ToolbarItem(placement: .principal) { MonthControl() }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("유형", selection: $model.filter.kind) {
+                        Text("모든 유형").tag(Kind?.none)
+                        ForEach(Kind.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
+                    }
+                    Picker("분류", selection: $model.filter.category) {
+                        Text("모든 분류").tag(String?.none)
+                        ForEach(categories, id: \.self) { Text($0).tag(Optional($0)) }
+                    }
+                    Picker("통계", selection: $model.filter.excluded) {
+                        Text("전체 거래").tag(Bool?.none)
+                        Text("통계 포함").tag(Optional(false))
+                        Text("통계 제외").tag(Optional(true))
+                    }
+                    Button("필터 초기화") { state.filter = Filter() }
+                } label: {
+                    Image(
+                        systemName: state.filter.active
+                            ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                }
+                .accessibilityLabel("필터")
+            }
+        }
+        .searchable(
+            text: $model.filter.query, isPresented: $searching,
+            placement: .navigationBarDrawer(displayMode: .automatic), prompt: "사용처, 상대방, 메모"
+        )
+        .modifier(AddBar())
+    }
+}
+
+struct ReviewLine: View {
+    @Environment(Wallet.self) private var state
+    let row: Entry
+    var compact = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let notes = row.proposal?.warnings, !notes.isEmpty {
+                Text(notes.joined(separator: " · ")).font(.subheadline.bold())
+            }
+            if row.review == .duplicate, let prior = state.book.item(row.duplicateOf) {
+                Text("같은 거래인가요?").font(.headline)
+                Text("같은 거래라면 먼저 들어온 내역을 남겨요. 별도 거래라면 두 건을 각각 처리해요.").font(.footnote)
+                ViewThatFits {
+                    HStack(alignment: .top) {
+                        compare(prior)
+                        Divider()
+                        compare(row)
+                    }.fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading) {
+                        compare(prior)
+                        Divider()
+                        compare(row)
+                    }
+                }
+                HStack {
+                    Button("같은 거래") { remove() }.buttonStyle(.borderedProminent)
+                    Button("별도 거래") {
+                        if row.proposal?.warnings.isEmpty == false || row.key.isEmpty {
+                            state.editor = row
+                        } else if let move = row.move {
+                            var copy = row
+                            copy.review = move.incoming ? .incoming : .transfer
+                            copy.duplicateOf = nil
+                            state.quick(copy, "별도 거래로 남겼어요")
+                        } else if row.kind == .refund || row.amount == nil || row.kind == .transfer
+                            || row.kind == .income
+                        {
+                            state.editor = row
+                        } else {
+                            accept(row.kind)
+                        }
+                    }
+                }
+            } else {
+                if !compact { Text(row.display + "  " + (row.amount?.won ?? "금액 확인 필요")).font(.headline) }
+                if row.proposal?.warnings.isEmpty != false {
+                    switch row.review {
+                    case .transfer, .incoming:
+                        Text(row.review == .incoming ? "어떤 입금인가요?" : "어떤 송금인가요?")
+                        ViewThatFits {
+                            HStack { options }.fixedSize(horizontal: true, vertical: false)
+                            VStack(alignment: .leading) { options }
+                        }
+                    case .refund: Text("어떤 결제를 취소했나요?")
+                    case .merchant: Text("어디에서 썼나요?")
+                    case .amount: Text("원화로 얼마인가요?")
+                    default: Text("제안을 눌러 내용을 확인해 주세요.")
+                    }
+                }
+            }
+            HStack {
+                Button(row.kind == .refund ? "원거래 찾기" : "직접 수정") { state.editor = row }
+                Spacer()
+                if !compact { Button("제안 제외", role: .destructive) { remove() } }
+            }.buttonStyle(.borderless).font(.subheadline)
+        }.buttonStyle(.bordered).controlSize(.large).padding(.vertical, 4)
+    }
+    @ViewBuilder private var options: some View {
+        Button(row.review == .incoming ? "수입" : "지출") { accept(row.review == .incoming ? .income : .expense) }
+        Button("내 계좌 이체") { accept(.transfer) }
+        Button("정산") { accept(.settlement) }
+    }
+    private func compare(_ item: Entry) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(item.source + " · " + Seoul.text(item.date, "M.d HH:mm")).font(.caption).foregroundStyle(
+                .secondary)
+            if let account = item.move?.account { Text(account).font(.caption) }
+            Text(item.display)
+            Text(item.value.won).bold().monospacedDigit()
+        }
+    }
+    private func accept(_ kind: Kind) {
+        var entry = row
+        entry.review = .ready
+        entry.kind = kind
+        entry.duplicateOf = nil
+        state.quick(entry, "확정할 준비가 됐어요")
+    }
+    private func remove() {
+        var entry = row
+        entry.deleted = true
+        state.quick(entry, "제외했어요")
+    }
+}

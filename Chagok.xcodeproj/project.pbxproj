@@ -1,0 +1,731 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 60;
+	objects = {
+        4B8BDAD7B97F9F7CD63F6902 = {
+            isa = PBXFileReference;
+            lastKnownFileType = "sourcecode.swift";
+            path = "Tests/SpendingPulseTests.swift";
+            sourceTree = "<group>";
+        };
+        2ADA2D75E5D03494D0BB014E = {
+            isa = PBXBuildFile;
+            fileRef = 4B8BDAD7B97F9F7CD63F6902;
+        };
+        E1E54354C187D2519AC8A1D2 = {
+            isa = PBXFileReference;
+            lastKnownFileType = "sourcecode.swift";
+            path = "Chagok/Core/SpendingPulse.swift";
+            sourceTree = "<group>";
+        };
+        2A94489AF44A0B94AE418126 = {
+            isa = PBXBuildFile;
+            fileRef = E1E54354C187D2519AC8A1D2;
+        };
+        5CDB24891248D26D5F522CD0 = {
+            isa = PBXFileReference;
+            lastKnownFileType = "sourcecode.swift";
+            path = "Tests/ProposalTests.swift";
+            sourceTree = "<group>";
+        };
+        9F13FA67573705EEF9616963 = {
+            isa = PBXBuildFile;
+            fileRef = 5CDB24891248D26D5F522CD0;
+        };
+        9D70FBC9F003630A3A08444D = {
+            isa = PBXFileReference;
+            lastKnownFileType = "sourcecode.swift";
+            path = "Chagok/UI/ProposalView.swift";
+            sourceTree = "<group>";
+        };
+        C6FB908888C5F940B59D5386 = {
+            isa = PBXBuildFile;
+            fileRef = 9D70FBC9F003630A3A08444D;
+        };
+        5C2284B5647F5406CA224B65 = {
+            isa = PBXFileReference;
+            lastKnownFileType = "sourcecode.swift";
+            path = "Chagok/UI/PulseView.swift";
+            sourceTree = "<group>";
+        };
+        15BF5A94EE43286A56DAD063 = {
+            isa = PBXBuildFile;
+            fileRef = 5C2284B5647F5406CA224B65;
+        };
+        CDD4226009B56E6BBE5EC5FC = {
+            isa = PBXFileReference;
+            lastKnownFileType = "sourcecode.swift";
+            path = "Chagok/Core/Proposals.swift";
+            sourceTree = "<group>";
+        };
+        BD2C7FF49DDC3E10368D6D4D = {
+            isa = PBXBuildFile;
+            fileRef = CDD4226009B56E6BBE5EC5FC;
+        };
+        3C6392440E6ABDCF2AEE31F4 = {
+            isa = PBXFileReference;
+            lastKnownFileType = "sourcecode.swift";
+            path = "Chagok/UI/ChagokStyle.swift";
+            sourceTree = "<group>";
+        };
+        3409B2A20B0937333F743CF3 = {
+            isa = PBXBuildFile;
+            fileRef = 3C6392440E6ABDCF2AEE31F4;
+        };
+        4822B184A9DD0CA44AF4A413 = {
+            isa = PBXFileReference;
+            lastKnownFileType = "sourcecode.swift";
+            path = "Tests/TransferTests.swift";
+            sourceTree = "<group>";
+        };
+        F19E22B9117A0ED9F269A932 = {
+            isa = PBXBuildFile;
+            fileRef = 4822B184A9DD0CA44AF4A413;
+        };
+        42B1500E2658802526B7AB40 = {
+            isa = PBXFileReference;
+            lastKnownFileType = "sourcecode.swift";
+            path = "Chagok/UI/TransfersView.swift";
+            sourceTree = "<group>";
+        };
+        E8FFFE916D1376F1FF9CF310 = {
+            isa = PBXBuildFile;
+            fileRef = 42B1500E2658802526B7AB40;
+        };
+        9E77FCF57C8E364131D0B964 = {
+            isa = PBXFileReference;
+            lastKnownFileType = "sourcecode.swift";
+            path = "Chagok/Core/Transfers.swift";
+            sourceTree = "<group>";
+        };
+        575C8E79C4F96C657102908B = {
+            isa = PBXBuildFile;
+            fileRef = 9E77FCF57C8E364131D0B964;
+        };
+        CB3E8A4484EFC880651721F5 = {
+            isa = PBXFileReference;
+            lastKnownFileType = "sourcecode.swift";
+            path = "Tests/VisionTests.swift";
+            sourceTree = "<group>";
+        };
+        49C3F1A6FC59CD4DC0CF5D0A = {
+            isa = PBXBuildFile;
+            fileRef = CB3E8A4484EFC880651721F5;
+        };
+        A1569B46515C6CFAB1722FF9 = {
+            isa = PBXFileReference;
+            lastKnownFileType = "sourcecode.swift";
+            path = "Tests/ShortcutSetupTests.swift";
+            sourceTree = "<group>";
+        };
+        41FCCB8843C09D9B6D910F77 = {
+            isa = PBXBuildFile;
+            fileRef = A1569B46515C6CFAB1722FF9;
+        };
+        36DAE57C56EB46829BE62227 = {
+            isa = PBXFileReference;
+            lastKnownFileType = "sourcecode.swift";
+            path = "Tests/CaptureTests.swift";
+            sourceTree = "<group>";
+        };
+        03B9D0DCF562F1F03A3D73A3 = {
+            isa = PBXBuildFile;
+            fileRef = 36DAE57C56EB46829BE62227;
+        };
+        09D1931AA4921CDEE3A1BCD7 = {
+            isa = PBXFileReference;
+            lastKnownFileType = "sourcecode.swift";
+            path = "Chagok/UI/SetupView.swift";
+            sourceTree = "<group>";
+        };
+        C619B6CBD708AA6396F61FE5 = {
+            isa = PBXBuildFile;
+            fileRef = 09D1931AA4921CDEE3A1BCD7;
+        };
+        5CBA3D0819F2C541F8508240 = {
+            isa = PBXFileReference;
+            lastKnownFileType = "sourcecode.swift";
+            path = "Chagok/UI/CaptureView.swift";
+            sourceTree = "<group>";
+        };
+        17C161B4919DDBE48D280049 = {
+            isa = PBXBuildFile;
+            fileRef = 5CBA3D0819F2C541F8508240;
+        };
+        5CC0166AEA2ED5B42F68F63E = {
+            isa = PBXFileReference;
+            lastKnownFileType = "sourcecode.swift";
+            path = "Chagok/Services/VisionReader.swift";
+            sourceTree = "<group>";
+        };
+        9E998740D76F4A56732D19C3 = {
+            isa = PBXBuildFile;
+            fileRef = 5CC0166AEA2ED5B42F68F63E;
+        };
+        96054FFF4A01EFE92C3A648C = {
+            isa = PBXFileReference;
+            lastKnownFileType = "sourcecode.swift";
+            path = "Chagok/Core/ShortcutSetup.swift";
+            sourceTree = "<group>";
+        };
+        A7BF95FE0967895AC95CBE3C = {
+            isa = PBXBuildFile;
+            fileRef = 96054FFF4A01EFE92C3A648C;
+        };
+        EC0C9AC9709D543A38363779 = {
+            isa = PBXFileReference;
+            lastKnownFileType = "sourcecode.swift";
+            path = "Chagok/Core/Capture.swift";
+            sourceTree = "<group>";
+        };
+        09798A743AC85174E40FC4E0 = {
+            isa = PBXBuildFile;
+            fileRef = EC0C9AC9709D543A38363779;
+        };
+		759730A97E4373F3A0EE1280 = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS.git";
+			requirement = {
+				kind = "exactVersion";
+				version = "10.1.0";
+			};
+		};
+		E45695593A71979EE6E52071 = {
+			isa = XCSwiftPackageProductDependency;
+			package = 759730A97E4373F3A0EE1280;
+			productName = "GoogleSignIn";
+		};
+		9AE04F3446EBDCB62605A175 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.xcconfig";
+			path = "Chagok/Config.xcconfig";
+			sourceTree = "<group>";
+		};
+		02516D18BB6C1BA44F0166C7 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Chagok/Core/Models.swift";
+			sourceTree = "<group>";
+		};
+		498D2CFB10EA71026656F1BB = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Chagok/Core/Mutations.swift";
+			sourceTree = "<group>";
+		};
+		CBCEBAEAC794961993D0E053 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Chagok/Core/Parser.swift";
+			sourceTree = "<group>";
+		};
+		4E7610B3A78322CFDD7292DE = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Chagok/Core/Sheets.swift";
+			sourceTree = "<group>";
+		};
+		F1FD54F05AC35C07C58E60ED = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Chagok/ChagokApp.swift";
+			sourceTree = "<group>";
+		};
+		CAEA0E6746123F050B984EB7 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Chagok/Services/Intent.swift";
+			sourceTree = "<group>";
+		};
+		0316312BE6524723E026FDE7 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Chagok/Services/Store.swift";
+			sourceTree = "<group>";
+		};
+		157C42AF101695FD98172F07 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Chagok/Services/Sync.swift";
+			sourceTree = "<group>";
+		};
+		C2669FD8574033946EE4CCCA = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Chagok/UI/Analysis.swift";
+			sourceTree = "<group>";
+		};
+		95970DA31F4ADEF4D39C2C19 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Chagok/UI/EntryEditor.swift";
+			sourceTree = "<group>";
+		};
+		8DC8F0E976C67C16509E3CC8 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Chagok/UI/History.swift";
+			sourceTree = "<group>";
+		};
+		35214291F198636DF19D8C27 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Chagok/UI/Settings.swift";
+			sourceTree = "<group>";
+		};
+		F1A690B30470B7C6B260CC38 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Chagok/UI/Shared.swift";
+			sourceTree = "<group>";
+		};
+		07AB68A4887809DE19DE98FE = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.xml";
+			path = "Chagok/Info.plist";
+			sourceTree = "<group>";
+		};
+		51EFCE81193EEC776FBB3B37 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "folder.assetcatalog";
+			path = "Chagok/Assets.xcassets";
+			sourceTree = "<group>";
+		};
+		127210776E7519243AE2C5BC = {
+			isa = PBXGroup;
+			children = (02516D18BB6C1BA44F0166C7, E1E54354C187D2519AC8A1D2, 9D70FBC9F003630A3A08444D, 5C2284B5647F5406CA224B65, CDD4226009B56E6BBE5EC5FC, 3C6392440E6ABDCF2AEE31F4, 42B1500E2658802526B7AB40, 9E77FCF57C8E364131D0B964, 09D1931AA4921CDEE3A1BCD7, 5CBA3D0819F2C541F8508240, 5CC0166AEA2ED5B42F68F63E, 96054FFF4A01EFE92C3A648C, EC0C9AC9709D543A38363779, 498D2CFB10EA71026656F1BB, CBCEBAEAC794961993D0E053, 4E7610B3A78322CFDD7292DE, F1FD54F05AC35C07C58E60ED, CAEA0E6746123F050B984EB7, 0316312BE6524723E026FDE7, 157C42AF101695FD98172F07, C2669FD8574033946EE4CCCA, 95970DA31F4ADEF4D39C2C19, 8DC8F0E976C67C16509E3CC8, 35214291F198636DF19D8C27, F1A690B30470B7C6B260CC38, 9AE04F3446EBDCB62605A175, 07AB68A4887809DE19DE98FE, 51EFCE81193EEC776FBB3B37, );
+			name = "Chagok";
+			sourceTree = "<group>";
+		};
+		BA846519800D5DEB04ECD18D = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.application";
+			includeInIndex = 0;
+			path = "Chagok.app";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+		};
+		EDB0453DC42856FC4FEFCAB7 = {
+			isa = PBXBuildFile;
+			fileRef = 02516D18BB6C1BA44F0166C7;
+		};
+		7D87A7501C0A0B8F39E20035 = {
+			isa = PBXBuildFile;
+			fileRef = 498D2CFB10EA71026656F1BB;
+		};
+		2738AA4C35C42A7DC86828E6 = {
+			isa = PBXBuildFile;
+			fileRef = CBCEBAEAC794961993D0E053;
+		};
+		76204C8BB51541BBB3A308E4 = {
+			isa = PBXBuildFile;
+			fileRef = 4E7610B3A78322CFDD7292DE;
+		};
+		4B8C1D0512AF8166FCB29406 = {
+			isa = PBXBuildFile;
+			fileRef = F1FD54F05AC35C07C58E60ED;
+		};
+		E3085BEF7CD81F21DB168550 = {
+			isa = PBXBuildFile;
+			fileRef = CAEA0E6746123F050B984EB7;
+		};
+		924BE728B890865CE76722D5 = {
+			isa = PBXBuildFile;
+			fileRef = 0316312BE6524723E026FDE7;
+		};
+		192092B8E47D2E4963E8F3B4 = {
+			isa = PBXBuildFile;
+			fileRef = 157C42AF101695FD98172F07;
+		};
+		A553048D877616C609B12E57 = {
+			isa = PBXBuildFile;
+			fileRef = C2669FD8574033946EE4CCCA;
+		};
+		BEA595FD098ADD24690E5FE6 = {
+			isa = PBXBuildFile;
+			fileRef = 95970DA31F4ADEF4D39C2C19;
+		};
+		CD2276855BAC54AB52E91192 = {
+			isa = PBXBuildFile;
+			fileRef = 8DC8F0E976C67C16509E3CC8;
+		};
+		1E45259A5BA542605E01349E = {
+			isa = PBXBuildFile;
+			fileRef = 35214291F198636DF19D8C27;
+		};
+		17E60D0CB49D98BD7D17307E = {
+			isa = PBXBuildFile;
+			fileRef = F1A690B30470B7C6B260CC38;
+		};
+		700DA88208DD287D3FBECB19 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (EDB0453DC42856FC4FEFCAB7, 2A94489AF44A0B94AE418126, C6FB908888C5F940B59D5386, 15BF5A94EE43286A56DAD063, BD2C7FF49DDC3E10368D6D4D, 3409B2A20B0937333F743CF3, E8FFFE916D1376F1FF9CF310, 575C8E79C4F96C657102908B, C619B6CBD708AA6396F61FE5, 17C161B4919DDBE48D280049, 9E998740D76F4A56732D19C3, A7BF95FE0967895AC95CBE3C, 09798A743AC85174E40FC4E0, 7D87A7501C0A0B8F39E20035, 2738AA4C35C42A7DC86828E6, 76204C8BB51541BBB3A308E4, 4B8C1D0512AF8166FCB29406, E3085BEF7CD81F21DB168550, 924BE728B890865CE76722D5, 192092B8E47D2E4963E8F3B4, A553048D877616C609B12E57, BEA595FD098ADD24690E5FE6, CD2276855BAC54AB52E91192, 1E45259A5BA542605E01349E, 17E60D0CB49D98BD7D17307E, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5C926740BC495DC79FDD7FDB = {
+			isa = PBXBuildFile;
+			productRef = E45695593A71979EE6E52071;
+		};
+		963465A0D22B1B1826BAB9FA = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (5C926740BC495DC79FDD7FDB, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		901C7E7141DDC444F29B112A = {
+			isa = PBXBuildFile;
+			fileRef = 51EFCE81193EEC776FBB3B37;
+		};
+		F358496257AD8323A6AFB9CC = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (901C7E7141DDC444F29B112A, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8B366D90856AF736CEEB0311 = {
+			isa = XCBuildConfiguration;
+			name = "Debug";
+			buildSettings = {
+				CODE_SIGN_STYLE = "Automatic";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.personal.Haru";
+				PRODUCT_MODULE_NAME = "Haru";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = "NO";
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks", );
+				INFOPLIST_FILE = "Chagok/Info.plist";
+				CURRENT_PROJECT_VERSION = 8;
+				MARKETING_VERSION = "1.6.1";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "AccentColor";
+				OTHER_LDFLAGS = ("$(inherited)", "-ObjC", );
+				ENABLE_PREVIEWS = "YES";
+			};
+			baseConfigurationReference = 9AE04F3446EBDCB62605A175;
+		};
+		7E4DAEFBA3B6EE865E32AA99 = {
+			isa = XCBuildConfiguration;
+			name = "Release";
+			buildSettings = {
+				CODE_SIGN_STYLE = "Automatic";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.personal.Haru";
+				PRODUCT_MODULE_NAME = "Haru";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = "NO";
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks", );
+				INFOPLIST_FILE = "Chagok/Info.plist";
+				CURRENT_PROJECT_VERSION = 8;
+				MARKETING_VERSION = "1.6.1";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "AccentColor";
+				OTHER_LDFLAGS = ("$(inherited)", "-ObjC", );
+				ENABLE_PREVIEWS = "YES";
+			};
+			baseConfigurationReference = 9AE04F3446EBDCB62605A175;
+		};
+		68DD547E90AA99947161FABD = {
+			isa = XCConfigurationList;
+			buildConfigurations = (8B366D90856AF736CEEB0311, 7E4DAEFBA3B6EE865E32AA99, );
+			defaultConfigurationName = "Release";
+			defaultConfigurationIsVisible = 0;
+		};
+		1C8BFF847DA53688DF5FAEFC = {
+			isa = PBXNativeTarget;
+			name = "Chagok";
+			productName = "Chagok";
+			productReference = BA846519800D5DEB04ECD18D;
+			productType = "com.apple.product-type.application";
+			buildConfigurationList = 68DD547E90AA99947161FABD;
+			buildPhases = (700DA88208DD287D3FBECB19, 963465A0D22B1B1826BAB9FA, F358496257AD8323A6AFB9CC, );
+			buildRules = ();
+			dependencies = ();
+			packageProductDependencies = (E45695593A71979EE6E52071, );
+		};
+		E6A279C22B8CA9C31F29EB84 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Tests/LedgerTests.swift";
+			sourceTree = "<group>";
+		};
+		B7DB87CC51B4BB33A3879CF3 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Tests/StoreTests.swift";
+			sourceTree = "<group>";
+		};
+		C3767A927CCBBEB738AEF665 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Tests/SyncTests.swift";
+			sourceTree = "<group>";
+		};
+		BC7EB76B251822782DA55566 = {
+			isa = PBXGroup;
+			children = (E6A279C22B8CA9C31F29EB84, 4B8BDAD7B97F9F7CD63F6902, 5CDB24891248D26D5F522CD0, 4822B184A9DD0CA44AF4A413, CB3E8A4484EFC880651721F5, A1569B46515C6CFAB1722FF9, 36DAE57C56EB46829BE62227, B7DB87CC51B4BB33A3879CF3, C3767A927CCBBEB738AEF665, );
+			name = "Tests";
+			sourceTree = "<group>";
+		};
+		171B06F74C3727F04B939263 = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.cfbundle";
+			includeInIndex = 0;
+			path = "ChagokTests.xctest";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+		};
+		E877E32FB848C1EAB315D02D = {
+			isa = PBXBuildFile;
+			fileRef = E6A279C22B8CA9C31F29EB84;
+		};
+		1E75D3A9C022A90886B0CAC3 = {
+			isa = PBXBuildFile;
+			fileRef = B7DB87CC51B4BB33A3879CF3;
+		};
+		B3D1DFE8652365C58D797C16 = {
+			isa = PBXBuildFile;
+			fileRef = C3767A927CCBBEB738AEF665;
+		};
+		A096177CDC8477629C317336 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (E877E32FB848C1EAB315D02D, 2ADA2D75E5D03494D0BB014E, 9F13FA67573705EEF9616963, F19E22B9117A0ED9F269A932, 49C3F1A6FC59CD4DC0CF5D0A, 41FCCB8843C09D9B6D910F77, 03B9D0DCF562F1F03A3D73A3, 1E75D3A9C022A90886B0CAC3, B3D1DFE8652365C58D797C16, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D305FDA2A0CE5A24CD904D65 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6A5FBBA376169534B4806E7B = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1693497703C54617BF122643 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0;
+			proxyType = 1;
+			remoteGlobalIDString = 1C8BFF847DA53688DF5FAEFC;
+			remoteInfo = "Chagok";
+		};
+		850105F343FBE0F820EA3208 = {
+			isa = PBXTargetDependency;
+			target = 1C8BFF847DA53688DF5FAEFC;
+			targetProxy = 1693497703C54617BF122643;
+		};
+		A0E0174C9240B8467F02D7E6 = {
+			isa = XCBuildConfiguration;
+			name = "Debug";
+			buildSettings = {
+				CODE_SIGN_STYLE = "Automatic";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.personal.HaruTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = "YES";
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks", );
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Chagok.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Chagok";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+			};
+		};
+		58ECF76877A0771C4A5D2694 = {
+			isa = XCBuildConfiguration;
+			name = "Release";
+			buildSettings = {
+				CODE_SIGN_STYLE = "Automatic";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.personal.HaruTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = "YES";
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks", );
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Chagok.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Chagok";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+			};
+		};
+		5CDE42B8A96A6B1DC00955BF = {
+			isa = XCConfigurationList;
+			buildConfigurations = (A0E0174C9240B8467F02D7E6, 58ECF76877A0771C4A5D2694, );
+			defaultConfigurationName = "Release";
+			defaultConfigurationIsVisible = 0;
+		};
+		CA3D032D0DE27F1642511024 = {
+			isa = PBXNativeTarget;
+			name = "ChagokTests";
+			productName = "ChagokTests";
+			productReference = 171B06F74C3727F04B939263;
+			productType = "com.apple.product-type.bundle.unit-test";
+			buildConfigurationList = 5CDE42B8A96A6B1DC00955BF;
+			buildPhases = (A096177CDC8477629C317336, D305FDA2A0CE5A24CD904D65, 6A5FBBA376169534B4806E7B, );
+			buildRules = ();
+			dependencies = (850105F343FBE0F820EA3208, );
+			packageProductDependencies = ();
+		};
+		9138785B2EF7E1976E3A9F09 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "UITests/ChagokUITests.swift";
+			sourceTree = "<group>";
+		};
+		D534E57AD1B058D5C8BD8F49 = {
+			isa = PBXGroup;
+			children = (9138785B2EF7E1976E3A9F09, );
+			name = "UITests";
+			sourceTree = "<group>";
+		};
+		A02172413EF54A309309E96D = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.cfbundle";
+			includeInIndex = 0;
+			path = "ChagokUITests.xctest";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+		};
+		139DD2F1BE36751CE3592B1A = {
+			isa = PBXBuildFile;
+			fileRef = 9138785B2EF7E1976E3A9F09;
+		};
+		A4C64C916131C82E4E2995C7 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (139DD2F1BE36751CE3592B1A, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6F6FCC2CCDE0990520BDBA09 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8BC4D33F022EFB64521126BA = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8EBAB2598385E4346B497A46 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0;
+			proxyType = 1;
+			remoteGlobalIDString = 1C8BFF847DA53688DF5FAEFC;
+			remoteInfo = "Chagok";
+		};
+		5D2CC4D0F597D1305E07D658 = {
+			isa = PBXTargetDependency;
+			target = 1C8BFF847DA53688DF5FAEFC;
+			targetProxy = 8EBAB2598385E4346B497A46;
+		};
+		A6BA996B190AC58B6E614802 = {
+			isa = XCBuildConfiguration;
+			name = "Debug";
+			buildSettings = {
+				CODE_SIGN_STYLE = "Automatic";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.personal.HaruUITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = "YES";
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks", );
+				TEST_TARGET_NAME = "Chagok";
+			};
+		};
+		79EABCDF7FBB9FED24EE859B = {
+			isa = XCBuildConfiguration;
+			name = "Release";
+			buildSettings = {
+				CODE_SIGN_STYLE = "Automatic";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.personal.HaruUITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = "YES";
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks", );
+				TEST_TARGET_NAME = "Chagok";
+			};
+		};
+		681D7A66857BD0F6E4D3AD3C = {
+			isa = XCConfigurationList;
+			buildConfigurations = (A6BA996B190AC58B6E614802, 79EABCDF7FBB9FED24EE859B, );
+			defaultConfigurationName = "Release";
+			defaultConfigurationIsVisible = 0;
+		};
+		9A8308F1464CEBC92332D60E = {
+			isa = PBXNativeTarget;
+			name = "ChagokUITests";
+			productName = "ChagokUITests";
+			productReference = A02172413EF54A309309E96D;
+			productType = "com.apple.product-type.bundle.ui-testing";
+			buildConfigurationList = 681D7A66857BD0F6E4D3AD3C;
+			buildPhases = (A4C64C916131C82E4E2995C7, 6F6FCC2CCDE0990520BDBA09, 8BC4D33F022EFB64521126BA, );
+			buildRules = ();
+			dependencies = (5D2CC4D0F597D1305E07D658, );
+			packageProductDependencies = ();
+		};
+		FBDC4F23F93125BBEEAE800C = {
+			isa = PBXGroup;
+			children = (BA846519800D5DEB04ECD18D, 171B06F74C3727F04B939263, A02172413EF54A309309E96D, );
+			name = "Products";
+			sourceTree = "<group>";
+		};
+		DC76E9F0C0006E8F919E0C51 = {
+			isa = PBXGroup;
+			children = (127210776E7519243AE2C5BC, BC7EB76B251822782DA55566, D534E57AD1B058D5C8BD8F49, FBDC4F23F93125BBEEAE800C, );
+			sourceTree = "<group>";
+		};
+		9D52386380C8CA36F11A7DE3 = {
+			isa = XCBuildConfiguration;
+			name = "Debug";
+			buildSettings = {
+				SDKROOT = "iphoneos";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = "5.0";
+				IPHONEOS_DEPLOYMENT_TARGET = "27.0";
+				TARGETED_DEVICE_FAMILY = "1";
+				CLANG_ENABLE_MODULES = "YES";
+				SWIFT_STRICT_CONCURRENCY = "targeted";
+				ENABLE_USER_SCRIPT_SANDBOXING = "YES";
+				SUPPORTS_MACCATALYST = "NO";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				DEBUG_INFORMATION_FORMAT = "dwarf";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				ENABLE_TESTABILITY = "YES";
+			};
+		};
+		6EC7A446DE501DE434709D99 = {
+			isa = XCBuildConfiguration;
+			name = "Release";
+			buildSettings = {
+				SDKROOT = "iphoneos";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = "5.0";
+				IPHONEOS_DEPLOYMENT_TARGET = "27.0";
+				TARGETED_DEVICE_FAMILY = "1";
+				CLANG_ENABLE_MODULES = "YES";
+				SWIFT_STRICT_CONCURRENCY = "targeted";
+				ENABLE_USER_SCRIPT_SANDBOXING = "YES";
+				SUPPORTS_MACCATALYST = "NO";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited)";
+				ENABLE_TESTABILITY = "NO";
+			};
+		};
+		BAC60476A94F08E83A4D0759 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (9D52386380C8CA36F11A7DE3, 6EC7A446DE501DE434709D99, );
+			defaultConfigurationName = "Release";
+			defaultConfigurationIsVisible = 0;
+		};
+		98F54143AB4E86B28C3AFEE0 = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = "YES";
+				LastSwiftUpdateCheck = "2700";
+				LastUpgradeCheck = "2700";
+			};
+			buildConfigurationList = BAC60476A94F08E83A4D0759;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = "ko";
+			knownRegions = ("ko", "en", "Base", );
+			mainGroup = DC76E9F0C0006E8F919E0C51;
+			productRefGroup = FBDC4F23F93125BBEEAE800C;
+			projectDirPath = "";
+			projectRoot = "";
+			packageReferences = (759730A97E4373F3A0EE1280, );
+			targets = (1C8BFF847DA53688DF5FAEFC, CA3D032D0DE27F1642511024, 9A8308F1464CEBC92332D60E, );
+		};
+	};
+	rootObject = 98F54143AB4E86B28C3AFEE0;
+}
