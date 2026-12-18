@@ -5,73 +5,93 @@ struct HistoryView: View {
     @AppStorage("haru.setup.attempts") private var attempts = Data()
     @Environment(\.chagokTheme) private var theme
     @State private var searching = false
+    @State private var calendarMode = false
     var body: some View {
         @Bindable var model = state
         let displayed = state.book.list(state.month, state.filter, now: state.clock)
         let pending = state.book.questions.count
-        List {
-            if !state.loaded {
-                ProgressView("장부 여는 중")
-            } else {
-                if !searching && !state.filter.active {
-                    LedgerSummary(pulse: state.book.pulse(state.month, now: state.clock)).listRowSeparator(
-                        .hidden)
-                }
-                if pending > 0 {
-                    NavigationLink {
-                        InboxView()
-                    } label: {
-                        Label("거래 제안 \(pending)건 · 검토하기", systemImage: "tray.full")
-                            .font(.subheadline.weight(.medium)).foregroundStyle(theme.ink)
-                    }.accessibilityIdentifier("reviewLink")
-                }
-                if state.filter.active || searching {
-                    HStack {
-                        let sum = Totals(displayed, include: state.filter.excluded == true)
-                        VStack(alignment: .leading) {
-                            Text("검색 결과 \(displayed.count)건").bold()
-                            Text("순지출 \(sum.spend.won) · 수입 \(sum.income.won)").font(.caption)
-                            if state.filter.excluded == true { Text("통계 제외 거래만 합산").font(.caption) }
-                        }
-                        Spacer()
-                        Button("필터 초기화") {
-                            state.filter = Filter()
-                            searching = false
-                        }.buttonStyle(.borderless)
-                    }
-                }
-                if displayed.isEmpty {
-                    if state.filter.active || searching {
-                        ContentUnavailableView(
-                            "일치하는 거래가 없어요", systemImage: "magnifyingglass",
-                            description: Text("검색어나 필터를 바꿔 보세요."))
-                    } else if !state.book.rows.contains(where: { !$0.deleted }) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("차곡이와 첫 거래를 기록해 볼까요?").font(.title3.bold())
-                            Text("알림을 연결하면 거래 제안을 모아 드려요.").foregroundStyle(.secondary)
-                            Button("직접 기록하기") {
-                                state.editor = Entry(author: state.book.prefs.author, date: Date())
-                            }
-                            .buttonStyle(.bordered).controlSize(.large)
-                        }.padding(.vertical)
-                        if state.book.prefs.lastInput == nil {
-                            NavigationLink(attempts.isEmpty ? "결제 알림으로 제안 받기" : "자동 기록 설정 이어가기") {
-                                SetupView()
-                            }.accessibilityIdentifier("setupEntry")
-                        }
-                    } else if pending > 0 {
-                        Text("제안을 확정하면 이곳에 거래가 보여요.").font(.subheadline).foregroundStyle(.secondary)
-                    } else {
-                        ContentUnavailableView(
-                            "이달은 아직 비어 있어요", systemImage: "calendar",
-                            description: Text("다른 달을 선택하거나 거래를 추가하세요."))
-                    }
+        ScrollViewReader { proxy in
+            List {
+                if !state.loaded {
+                    ProgressView("장부 여는 중")
                 } else {
-                    DayGroups(rows: displayed, include: state.filter.excluded == true)
+                    Picker("내역 보기", selection: $calendarMode) {
+                        Text("목록").tag(false)
+                        Text("달력").tag(true)
+                    }
+                    .pickerStyle(.segmented).accessibilityIdentifier("historyLayout").id("historyLayout")
+                    .listRowSeparator(.hidden)
+                    if !calendarMode && !searching && !state.filter.active {
+                        LedgerSummary(pulse: state.book.pulse(state.month, now: state.clock))
+                            .listRowSeparator(.hidden)
+                    }
+                    if pending > 0 {
+                        NavigationLink {
+                            InboxView()
+                        } label: {
+                            Label("거래 제안 \(pending)건 · 검토하기", systemImage: "tray.full")
+                                .font(.subheadline.weight(.medium)).foregroundStyle(theme.ink)
+                        }.accessibilityIdentifier("reviewLink")
+                    }
+                    if state.filter.active || (searching && !calendarMode) {
+                        HStack {
+                            let sum = Totals(displayed, include: state.filter.excluded == true)
+                            VStack(alignment: .leading) {
+                                Text("검색 결과 \(displayed.count)건").bold()
+                                Text("순지출 \(sum.spend.won) · 수입 \(sum.income.won)").font(.caption)
+                                if state.filter.excluded == true { Text("통계 제외 거래만 합산").font(.caption) }
+                            }
+                            Spacer()
+                            Button("필터 초기화") {
+                                state.filter = Filter()
+                                searching = false
+                            }.buttonStyle(.borderless)
+                        }
+                    }
+                    if calendarMode {
+                        CalendarHistory(selection: $model.calendarDay, displayed: displayed) {
+                            proxy.scrollTo("calendarDetails")
+                        }
+                    } else if displayed.isEmpty {
+                        if state.filter.active || searching {
+                            ContentUnavailableView(
+                                "일치하는 거래가 없어요", systemImage: "magnifyingglass",
+                                description: Text("검색어나 필터를 바꿔 보세요."))
+                        } else if !state.book.rows.contains(where: { !$0.deleted }) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("차곡이와 첫 거래를 기록해 볼까요?").font(.title3.bold())
+                                Text("알림을 연결하면 거래 제안을 모아 드려요.").foregroundStyle(.secondary)
+                                Button("직접 기록하기") {
+                                    state.editor = Entry(author: state.book.prefs.author, date: Date())
+                                }
+                                .buttonStyle(.bordered).controlSize(.large)
+                            }.padding(.vertical)
+                            if state.book.prefs.lastInput == nil {
+                                NavigationLink(attempts.isEmpty ? "결제 알림으로 제안 받기" : "자동 기록 설정 이어가기") {
+                                    SetupView()
+                                }.accessibilityIdentifier("setupEntry")
+                            }
+                        } else if pending > 0 {
+                            Text("제안을 확정하면 이곳에 거래가 보여요.").font(.subheadline).foregroundStyle(.secondary)
+                        } else {
+                            ContentUnavailableView(
+                                "이달은 아직 비어 있어요", systemImage: "calendar",
+                                description: Text("다른 달을 선택하거나 거래를 추가하세요."))
+                        }
+                    } else {
+                        DayGroups(rows: displayed, include: state.filter.excluded == true)
+                    }
                 }
             }
+            .listStyle(.plain)
+            .onChange(of: state.filter) {
+                if state.filter.active { state.calendarDay = nil }
+            }
+            .onChange(of: state.month) {
+                if calendarMode { proxy.scrollTo("historyLayout", anchor: .top) }
+            }
         }
-        .listStyle(.plain).navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 NavigationLink {

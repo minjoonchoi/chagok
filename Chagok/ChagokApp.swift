@@ -24,6 +24,7 @@ struct Feedback: Identifiable {
 @MainActor @Observable final class Wallet {
     var book = Ledger()
     var month = Seoul.month(Date())
+    var calendarDay: Date?
     var tab = 0
     var editor: Entry?
     var filter = Filter()
@@ -59,6 +60,9 @@ struct Feedback: Identifiable {
             return
         }
         let jump = !row.deleted && Seoul.month(row.date) != month
+        if !row.deleted && !jump && old.item(row.id)?.date != row.date {
+            calendarDay = Seoul.calendar.startOfDay(for: row.date)
+        }
         toast = Feedback(
             message: (jump ? Seoul.text(row.date, "M월") + "에 기록했어요" : message),
             undo: action, jump: jump ? row.date : nil,
@@ -119,6 +123,7 @@ struct RootView: View {
                         Button("보기") {
                             state.filter = Filter()
                             state.month = Seoul.month(date)
+                            state.calendarDay = Seoul.calendar.startOfDay(for: date)
                             state.historyPath = NavigationPath()
                             state.tab = 0
                             state.toast = nil

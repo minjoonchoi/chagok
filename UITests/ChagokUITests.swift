@@ -31,6 +31,33 @@ import XCTest
         XCTAssertFalse(app.textFields["won"].exists)
         capture("03-saved")
     }
+    func testCalendarSelectionAndMonthNavigation() {
+        let app = launch(["-fixtures"])
+        let layout = app.segmentedControls["historyLayout"]
+        XCTAssertTrue(layout.waitForExistence(timeout: 6))
+        layout.buttons["달력"].tap()
+        XCTAssertTrue(app.buttons["calendarDay-1"].waitForExistence(timeout: 4))
+        app.buttons["이전 달"].tap()
+        let sixteenth = app.buttons["calendarDay-16"]
+        // In the previous month the first demo expense is at 00:00 on the 16th.
+        let amount = NSPredicate(format: "label CONTAINS '13,800원'")
+        wait(for: [XCTNSPredicateExpectation(predicate: amount, object: sixteenth)], timeout: 5)
+        XCTAssertTrue(sixteenth.isSelected)
+        let fifteenth = app.buttons["calendarDay-15"]
+        fifteenth.tap()
+        XCTAssertTrue(fifteenth.isSelected)
+        capture("22-calendar")
+        app.buttons["calendarDay-1"].tap()
+        XCTAssertTrue(app.staticTexts["이날은 기록한 거래가 없어요."].waitForExistence(timeout: 5))
+        for _ in 0..<3 where !layout.isHittable { app.swipeDown() }
+        layout.buttons["목록"].tap()
+        XCTAssertFalse(app.buttons["calendarDay-1"].exists)
+        layout.buttons["달력"].tap()
+        XCTAssertTrue(app.buttons["calendarDay-1"].isSelected)
+        app.buttons["다음 달"].tap()
+        XCTAssertTrue(app.buttons["calendarDay-1"].waitForExistence(timeout: 4))
+    }
+
     func testReview() {
         let app = launch(["-fixtures"])
         XCTAssertTrue(app.buttons["reviewLink"].waitForExistence(timeout: 6))
