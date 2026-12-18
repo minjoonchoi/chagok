@@ -215,3 +215,112 @@ private let sms = Notice(title: "가을마트", body: "카드 승인 7,300원", 
     _ = try b.swipe(.confirm, row: original, prior: nil)
     #expect(b.questions.isEmpty && Totals(b.rows).spend == 25000)
 }
+
+@Test func kindPresetIsDraftUntilSwipeAndSurvivesReload() throws {
+    for kind: Kind in [.income, .transfer, .settlement, .expense] {
+        var b = Ledger()
+        _ = try b.receive(card)
+        let before = b.rows[0]
+        _ = try b.pickKind(kind, for: before)
+        b.rows = try JSONDecoder().decode([Entry].self, from: JSONEncoder().encode(b.rows))
+        let row = b.rows[0]
+        #expect(row.kind == kind && row.selectable && row.proposal?.pickedKind == kind)
+        #expect(row.category == before.category && row.amount == before.amount && row.source == before.source)
+        #expect(SheetArchive(b).rows.isEmpty && Totals(b.rows).net == 0)
+        #expect(throws: LedgerError.changed) { try b.pickKind(.transfer, for: before) }
+        let undo = try b.swipe(.confirm, row: row, prior: nil)
+        #expect(Totals(b.rows).spend == (kind == .expense ? 12500 : 0))
+        #expect(Totals(b.rows).income == (kind == .income ? 12500 : 0))
+        #expect(SheetArchive(b).rows.first?.kind == kind)
+        #expect(throws: LedgerError.changed) { try b.pickKind(.income, for: b.rows[0]) }
+        try b.undo(undo)
+        #expect(b.questions.first?.kind == kind && b.questions.first?.selectable == true)
+    }
+}
+
+@Test func kindChoiceOnlyClearsTypeWarnings() throws {
+    var b = Ledger()
+    let warnings = ["수입·지출 확인", "거래 구분 확인", "날짜 확인", "금액 후보 여러 개"]
+    _ = try b.proposeCaptures([Candidate(row: sample(), page: 3, warnings: warnings)])
+    let old = b.rows[0]
+    #expect(old.needsKindChoice)
+    let undo = try b.pickKind(.income, for: old)
+    #expect(b.rows[0].proposal?.warnings == ["날짜 확인", "금액 후보 여러 개"])
+    #expect(!b.rows[0].needsKindChoice && !b.rows[0].selectable && b.rows[0].proposal?.page == 3)
+    #expect(throws: CaptureError.review) { try b.swipe(.confirm, row: b.rows[0], prior: nil) }
+    try b.undo(undo)
+    #expect(b.rows[0].kind == .expense && b.rows[0].proposal == old.proposal)
+}
+
+@Test func typeOnlyQuestionCanAcceptInferredKind() throws {
+    var b = Ledger()
+    _ = try b.proposeCaptures([Candidate(row: sample(), page: 1, warnings: ["수입·지출 확인"])])
+    _ = try b.pickKind(.expense, for: b.rows[0])
+    #expect(b.rows[0].selectable && !b.rows[0].confirmed)
+    var missing = sample()
+    missing.amount = nil
+    missing.review = .amount
+    missing.proposal = Proposal()
+    try b.put(missing)
+    _ = try b.pickKind(.income, for: missing)
+    #expect(b.rows[1].review == .amount && !b.rows[1].selectable)
+}
+
+@Test func presetPreservesDuplicateUntilExplicitDecision() throws {
+    var b = Ledger()
+    try b.put(sample())
+    _ = try b.receive(card)
+    let prior = b.rows[0]
+    _ = try b.pickKind(.income, for: b.rows[1])
+    let changed = b.rows[1]
+    #expect(changed.review == .duplicate && changed.duplicateOf == prior.id && !changed.selectable)
+    #expect(throws: LedgerError.changed) { try b.confirm([changed]) }
+    let undo = try b.swipe(.confirm, row: changed, prior: prior)
+    #expect(b.rows[0] == prior && Totals(b.rows).income == 12500)
+    try b.undo(undo)
+    _ = try b.swipe(.exclude, row: b.rows[1], prior: prior)
+    #expect(b.rows[0] == prior && Totals(b.rows).income == 0)
+}
+
+@Test func presetRechecksPotentialNewDuplicate() throws {
+    var b = Ledger()
+    try b.put(sample(.income))
+    _ = try b.receive(card)
+    #expect(b.rows[1].selectable)
+    _ = try b.pickKind(.income, for: b.rows[1])
+    #expect(b.rows[1].review == .duplicate && b.rows[1].duplicateOf == b.rows[0].id)
+}
+
+@Test func refundPresetChecksParentAndDoesNotOverwriteDraft() throws {
+    var b = Ledger()
+    try b.put(sample())
+    let base = b.rows[0]
+    _ = try b.receive(Notice(title: "봄식당", body: "카드 승인 3,000원", time: noon + 600))
+    let draft = b.rows[1]
+    #expect(b.suggestedOriginal(for: draft) == base)
+    _ = try b.pickKind(.refund, for: draft, original: base)
+    #expect(b.rows[1].original == base.id && Totals(b.rows).spend == 12500)
+    _ = try b.pickKind(.expense, for: b.rows[1])
+    #expect(b.rows[1].original == nil && b.rows[1].category == draft.category)
+    try b.put(sample(date: noon - 800))
+    #expect(b.suggestedOriginal(for: b.rows[1]) == nil)
+    let original = b.rows[2]
+    _ = try b.pickKind(.refund, for: b.rows[1], original: original)
+    _ = try b.swipe(.confirm, row: b.rows[1], prior: nil)
+    #expect(Totals(b.rows).spend == 22000 && b.available(original.id) == 9500)
+}
+
+@Test func presetRejectsMissingStaleAndExcessiveRefunds() throws {
+    var b = Ledger()
+    try b.put(sample(.expense, 1000))
+    let base = b.rows[0]
+    _ = try b.receive(card)
+    let draft = b.rows[1]
+    #expect(throws: LedgerError.refund) { try b.pickKind(.refund, for: draft) }
+    #expect(throws: LedgerError.refund) { try b.pickKind(.refund, for: draft, original: base) }
+    var larger = base
+    larger.amount = 13000
+    try b.put(larger)
+    #expect(throws: LedgerError.refund) { try b.pickKind(.refund, for: draft, original: base) }
+    #expect(b.rows[1] == draft)
+}

@@ -198,3 +198,21 @@ private func trained() throws -> Ledger {
     try b.undo(action)
     #expect(b.inbox.count == 2 && b.questions.count == 1)
 }
+
+@Test func kindPresetsProtectTransfersAndResolveOneSidedQuestions() throws {
+    var b = Ledger()
+    _ = try b.receive(bank(false))
+    let single = b.rows[0]
+    #expect(single.needsKindChoice)
+    let undo = try b.pickKind(.transfer, for: single)
+    #expect(b.rows[0].selectable && !b.rows[0].needsKindChoice)
+    try b.undo(undo)
+    _ = try b.receive(bank(true, 10))
+    #expect(throws: LedgerError.changed) { try b.pickKind(.expense, for: b.rows[0]) }
+    _ = try b.resolve(b.rows[0], b.rows[1])
+    #expect(throws: LedgerError.changed) { try b.pickKind(.income, for: b.rows[0]) }
+    _ = try b.unlink(b.rows[0])
+    _ = try b.pickKind(.expense, for: b.rows[0])
+    _ = try b.pickKind(.income, for: b.rows[1])
+    #expect(b.questions.count == 2 && b.questions.allSatisfy(\.selectable))
+}

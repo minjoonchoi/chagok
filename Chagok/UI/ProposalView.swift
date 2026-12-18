@@ -338,6 +338,7 @@ private struct SwipeProposal: View {
     @Binding var message: String?
     @GestureState private var drag: CGSize = .zero
     @State private var leaving: ProposalSwipe?
+    @State private var pickingOriginal = false
     private var duplicate: Bool { row.review == .duplicate && prior != nil }
     private var canConfirm: Bool { row.selectable || (duplicate && row.simpleDuplicate) }
     private var canExclude: Bool {
@@ -359,7 +360,8 @@ private struct SwipeProposal: View {
     private func allowed(_ d: ProposalSwipe) -> Bool { d == .confirm ? canConfirm : canExclude }
     private var hint: String {
         if dx == 0 {
-            if !canConfirm { return "먼저 아래 내용을 확인해 주세요" }
+            if showsPresets && row.needsKindChoice { return "유형을 선택한 뒤 오른쪽으로 밀어 확정하세요" }
+            if !canConfirm { return "먼저 내용을 확인해 주세요" }
             return canExclude ? "카드를 왼쪽이나 오른쪽으로 밀어 보세요" : "오른쪽으로 밀어 이체를 확정하세요"
         }
         let decision: ProposalSwipe = dx > 0 ? .confirm : .exclude
@@ -391,19 +393,6 @@ private struct SwipeProposal: View {
                     .animation(reduced ? nil : .spring(duration: 0.26, bounce: 0.18), value: dx == 0)
                     .animation(reduced ? nil : .easeOut(duration: 0.16), value: leaving)
             }
-            .contentShape(Rectangle())
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 15, coordinateSpace: .global)
-                    .updating($drag) { value, shift, _ in shift = value.translation }
-                    .onEnded { value in
-                        if let d = ProposalSwipe.direction(
-                            x: Double(value.translation.width), y: Double(value.translation.height)),
-                            allowed(d)
-                        {
-                            decide(d)
-                        }
-                    }
-            )
             .sensoryFeedback(.selection, trigger: direction) { _, next in next.map(allowed) ?? false }
             Text(hint).font(.subheadline.weight(.medium))
                 .foregroundStyle(dx == 0 ? Color.secondary : dx > 0 ? mint : rose)
@@ -439,7 +428,7 @@ private struct SwipeProposal: View {
         }
     }
 
-    private var face: some View {
+    private var summary: some View {
         VStack(spacing: 12) {
             if duplicate {
                 Label("같은 거래인가요?", systemImage: "square.on.square").foregroundStyle(theme.ink).font(.headline)
@@ -449,11 +438,11 @@ private struct SwipeProposal: View {
             Text(row.display).font(.title3.bold()).multilineTextAlignment(.center)
             Text(row.amount?.won ?? "금액 확인 필요").font(.largeTitle.bold()).monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("proposalAmount")
-            Text(
-                [row.kind.rawValue, row.category, row.method, row.excluded ? "통계 제외" : ""].filter {
-                    !$0.isEmpty
-                }.joined(separator: " · ")
-            ).font(.subheadline)
+            let metadata = [
+                showsPresets ? "" : row.kind.rawValue, row.kind == .expense ? row.category : "",
+                row.method, row.excluded ? "통계 제외" : "",
+            ].filter { !$0.isEmpty }
+            if !metadata.isEmpty { Text(metadata.joined(separator: " · ")).font(.subheadline) }
             Divider()
             if duplicate, let prior {
                 detail("이 제안", row)
@@ -466,7 +455,28 @@ private struct SwipeProposal: View {
                     Text(state.accountLabel(row) + " → " + state.accountLabel(partner))
                 }
             }
-        }.padding(20).frame(maxWidth: .infinity, minHeight: 235)
+        }
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 15, coordinateSpace: .global)
+                .updating($drag) { value, shift, _ in shift = value.translation }
+                .onEnded { value in
+                    if let d = ProposalSwipe.direction(
+                        x: Double(value.translation.width), y: Double(value.translation.height)),
+                        allowed(d)
+                    {
+                        decide(d)
+                    }
+                }
+        )
+        .accessibilityElement(children: .combine).accessibilityIdentifier("proposalCard")
+    }
+
+    private var face: some View {
+        VStack(spacing: 10) {
+            summary
+            if showsPresets { presets }
+        }.padding(16).frame(maxWidth: .infinity, minHeight: 235)
             .background(
                 LinearGradient(
                     colors: [theme.wash, Color(uiColor: .secondarySystemGroupedBackground)], startPoint: .top,
@@ -477,7 +487,111 @@ private struct SwipeProposal: View {
                     dx == 0 ? theme.ink.opacity(0.14) : (dx > 0 ? mint : rose),
                     lineWidth: direction == nil ? 1 : 3)
             )
-            .accessibilityElement(children: .combine).accessibilityIdentifier("proposalCard")
+    }
+    private var showsPresets: Bool {
+        !row.linked && state.book.uniquePartner(row) == nil
+    }
+    private var purpose: String? {
+        if row.needsKindChoice {
+            switch row.review {
+            case .incoming: return "어떤 입금인가요?"
+            case .transfer: return "어떤 송금인가요?"
+            default: return "거래 유형을 골라 주세요"
+            }
+        }
+        switch row.kind {
+        case .transfer: return "내 계좌 이체 · 수입과 지출에서 제외"
+        case .settlement: return "정산 · 수입과 지출에서 제외"
+        default: return nil
+        }
+    }
+    private var presets: some View {
+        VStack(spacing: 6) {
+            let count = typeSize.isAccessibilitySize ? 1 : typeSize >= .xxLarge ? 3 : 5
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(minimum: 44), spacing: 4), count: count),
+                spacing: 4
+            ) {
+                ForEach(Kind.allCases, id: \.self) { kind in
+                    let selected = !row.needsKindChoice && row.kind == kind
+                    Button {
+                        choose(kind)
+                    } label: {
+                        Text(kind.rawValue).font(.subheadline.weight(selected ? .bold : .medium))
+                            .foregroundStyle(selected ? theme.ink : Color.primary)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(
+                                selected ? theme.wash : Color.clear, in: RoundedRectangle(cornerRadius: 12)
+                            )
+                            .overlay {
+                                if selected {
+                                    RoundedRectangle(cornerRadius: 12).strokeBorder(theme.ink, lineWidth: 1.5)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(kind == .transfer ? "내 계좌 이체" : kind.rawValue)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityHint("제안만 변경해요. 검토를 마친 뒤 확정 버튼을 누르세요.")
+                    .accessibilityIdentifier("preset-" + kind.rawValue)
+                }
+            }
+            if let purpose {
+                Text(purpose).font(.subheadline.weight(.medium))
+            }
+            if row.kind == .refund && row.value > 0 {
+                Button {
+                    pickingOriginal = true
+                } label: {
+                    if let base = state.book.item(row.original) {
+                        Text(
+                            "원거래 · " + base.display + " · " + Seoul.text(base.date, "M월 d일") + " · "
+                                + base.value.won)
+                        Image(systemName: "chevron.down")
+                    } else {
+                        Label("원거래 찾기", systemImage: "magnifyingglass")
+                    }
+                }.font(.subheadline).controlSize(.large).buttonStyle(.borderless)
+                    .accessibilityIdentifier("presetOriginal")
+            }
+        }
+        .disabled(busy || leaving != nil)
+        .sheet(isPresented: $pickingOriginal) {
+            OriginalPicker(row: row, requireCoverage: true) { base in
+                apply(.refund, original: base)
+            }
+        }
+    }
+    private func choose(_ kind: Kind) {
+        guard !busy, leaving == nil else { return }
+        if kind == .refund && row.value > 0 {
+            if row.kind != .refund, let base = state.book.suggestedOriginal(for: row) {
+                apply(.refund, original: base)
+            } else {
+                pickingOriginal = true
+            }
+        } else if row.kind != kind || row.needsKindChoice {
+            apply(kind)
+        }
+    }
+    private func apply(_ kind: Kind, original: Entry? = nil) {
+        guard !busy, leaving == nil else { return }
+        let snapshot = row
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                let change = try await Store.shared.update {
+                    try $0.pickKind(kind, for: snapshot, original: original)
+                }
+                await state.refresh()
+                state.toast = Feedback(message: "제안 유형 · " + kind.rawValue, undo: change)
+            } catch {
+                await state.refresh()
+                message = error.localizedDescription
+            }
+        }
     }
     private func detail(_ name: String, _ entry: Entry) -> some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -496,7 +610,17 @@ private struct SwipeProposal: View {
                     }
                 }
             }
-            ReviewLine(row: row, compact: true)
+            if row.needsKindChoice || row.review == .refund {
+                if let notes = row.proposal?.warnings.filter({ !Entry.kindWarnings.contains($0) }),
+                    !notes.isEmpty
+                {
+                    Text(notes.joined(separator: " · ")).font(.footnote)
+                }
+                Button("수정", systemImage: "pencil") { state.editor = row }
+                    .frame(minHeight: 44).accessibilityIdentifier("editProposal")
+            } else {
+                ReviewLine(row: row, compact: true)
+            }
         } else {
             if let notes = row.proposal?.warnings, !notes.isEmpty {
                 Text(notes.joined(separator: " · ")).font(.footnote)
@@ -516,7 +640,7 @@ private struct SwipeProposal: View {
                             }
                         }
                     } label: {
-                        Label("분류", systemImage: "tag").frame(minHeight: 44)
+                        Label(row.category + " 변경", systemImage: "tag").frame(minHeight: 44)
                     }
                 }
             }

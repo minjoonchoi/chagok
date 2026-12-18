@@ -218,7 +218,7 @@ struct EntryEditor: View {
             } message: {
                 Text(error ?? "")
             }
-            .sheet(isPresented: $findOriginal) { OriginalPicker(row: $row) }
+            .sheet(isPresented: $findOriginal) { OriginalPicker(row: row) { row.original = $0.id } }
             .sheet(isPresented: $refunding) {
                 EntryEditor(
                     entry: Entry(
@@ -315,15 +315,17 @@ struct EntryEditor: View {
         }
     }
 }
-private struct OriginalPicker: View {
+struct OriginalPicker: View {
     @Environment(Wallet.self) private var state
     @Environment(\.dismiss) private var dismiss
-    @Binding var row: Entry
+    let row: Entry
+    var requireCoverage = false
+    let onSelect: (Entry) -> Void
     @State private var query = ""
     private var matches: [Entry] {
         state.book.rows.filter {
             $0.confirmed && $0.kind == .expense && $0.date <= row.date
-                && state.book.available($0.id, ignoring: row.id) > 0
+                && state.book.available($0.id, ignoring: row.id) >= (requireCoverage ? row.value : 1)
                 && (query.isEmpty || $0.display.localizedCaseInsensitiveContains(query)
                     || String($0.value).contains(query))
         }.sorted { a, b in
@@ -336,8 +338,8 @@ private struct OriginalPicker: View {
         NavigationStack {
             List(matches) { base in
                 Button {
-                    row.original = base.id
                     dismiss()
+                    onSelect(base)
                 } label: {
                     VStack(alignment: .leading) {
                         Text(base.display + " · " + base.value.won)

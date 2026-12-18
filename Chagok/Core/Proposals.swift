@@ -3,6 +3,7 @@ import Foundation
 // Presence of this value keeps a row local even after all fields are ready.
 struct Proposal: Codable, Equatable, Sendable {
     var page: Int?
+    var pickedKind: Kind?
     var warnings: [String] = []
     var separateFrom: Set<UUID> = []
 }
@@ -191,6 +192,63 @@ extension Ledger {
     }
 }
 
+extension Entry {
+    // An inferred bank direction is a question until the user chooses a purpose.
+    var needsKindChoice: Bool {
+        review == .incoming || review == .transfer
+            || proposal?.warnings.contains(where: Self.kindWarnings.contains) == true
+            || (review == .duplicate && move != nil && proposal?.pickedKind == nil)
+    }
+    static let kindWarnings: Set<String> = ["수입·지출 확인", "거래 구분 확인", "송금 용도 확인"]
+}
+
+extension Ledger {
+    func suggestedOriginal(for proposal: Entry) -> Entry? {
+        var draft = proposal
+        draft.review = .refund
+        draft.original = nil
+        suggestRefund(&draft)
+        return item(draft.original)
+    }
+
+    // Picking a preset only resolves the type. Keep unrelated OCR warnings and duplicate decisions.
+    mutating func pickKind(_ kind: Kind, for snapshot: Entry, original: Entry? = nil) throws -> Reversal {
+        guard var row = item(snapshot.id), row.revision == snapshot.revision,
+            !row.confirmed, !row.linked, uniquePartner(row) == nil
+        else { throw LedgerError.changed }
+
+        if row.proposal == nil { row.proposal = Proposal() }
+        row.proposal?.pickedKind = kind
+        row.proposal?.warnings.removeAll(where: Entry.kindWarnings.contains)
+        row.kind = kind
+        row.original = nil
+        if kind == .refund && row.value > 0 {
+            guard let original, let expense = item(original.id), expense.revision == original.revision,
+                expense.confirmed, expense.kind == .expense, expense.date <= row.date,
+                available(expense.id) >= row.value
+            else { throw LedgerError.refund }
+            // The full refund inherits its parent's fields on confirmation. Never overwrite
+            // the draft's own category, merchant or exclusion flag when toggling presets.
+            row.original = expense.id
+        }
+
+        if let other = item(row.duplicateOf) ?? conflict(row) {
+            row.review = .duplicate
+            row.duplicateOf = other.id
+        } else {
+            row.duplicateOf = nil
+            if row.value <= 0 || row.value > .limit {
+                row.review = .amount
+            } else if kind == .expense && row.key.isEmpty {
+                row.review = .merchant
+            } else {
+                row.review = .ready
+            }
+        }
+        return try edit(row)
+    }
+}
+
 // Decide on release, never on velocity or on the first threshold crossing.
 enum ProposalSwipe: Equatable, Sendable {
     case exclude, confirm
@@ -203,7 +261,9 @@ enum ProposalSwipe: Equatable, Sendable {
 
 extension Entry {
     var simpleDuplicate: Bool {
-        review == .duplicate && duplicateOf != nil && kind == .expense && move == nil
+        review == .duplicate && duplicateOf != nil
+            && ((kind == .expense && move == nil) || proposal?.pickedKind == kind)
+            && (kind != .refund || original != nil)
             && proposal?.warnings.isEmpty == true && !key.isEmpty && value > 0 && value <= .limit
     }
 }

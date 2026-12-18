@@ -104,6 +104,33 @@ import XCTest
         app.buttons["실행 취소"].tap()
         XCTAssertTrue(review.waitForExistence(timeout: 4))
     }
+    func testPresetChangesDraftWithoutEditor() {
+        let app = launch(["-fixtures", "-proposals"])
+        XCTAssertTrue(app.buttons["reviewLink"].waitForExistence(timeout: 6))
+        app.buttons["reviewLink"].tap()
+        for kind in ["지출", "수입", "이체", "정산", "환불"] {
+            let preset = app.buttons["preset-" + kind]
+            XCTAssertTrue(preset.waitForExistence(timeout: 5))
+            XCTAssertTrue(preset.isHittable)
+        }
+        XCTAssertTrue(app.buttons["preset-지출"].isSelected)
+        app.buttons["preset-수입"].tap()
+        let undo = app.buttons["실행 취소"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["preset-수입"].isSelected)
+        XCTAssertFalse(app.textFields["won"].exists)
+        XCTAssertTrue(app.staticTexts["남은 제안 2건"].exists)
+        capture("21-kind-preset")
+        undo.tap()
+        let selected = NSPredicate(format: "selected == true")
+        let restored = XCTNSPredicateExpectation(predicate: selected, object: app.buttons["preset-지출"])
+        wait(for: [restored], timeout: 5)
+        app.buttons["preset-정산"].tap()
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        app.buttons["swipeConfirm"].tap()
+        XCTAssertTrue(app.staticTexts["남은 제안 1건"].waitForExistence(timeout: 5))
+    }
+
     func testSwipeRightAndUndo() {
         let app = launch(["-fixtures", "-proposals"])
         XCTAssertTrue(app.buttons["reviewLink"].waitForExistence(timeout: 6))
