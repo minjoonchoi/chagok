@@ -18,6 +18,7 @@ struct Feedback: Identifiable {
     let message: String
     var undo: Reversal?
     var jump: Date?
+    var recorded = false
 }
 
 @MainActor @Observable final class Wallet {
@@ -60,7 +61,8 @@ struct Feedback: Identifiable {
         let jump = !row.deleted && Seoul.month(row.date) != month
         toast = Feedback(
             message: (jump ? Seoul.text(row.date, "M월") + "에 기록했어요" : message),
-            undo: action, jump: jump ? row.date : nil)
+            undo: action, jump: jump ? row.date : nil,
+            recorded: !row.deleted && old.item(row.id) == nil)
     }
     func quick(_ row: Entry, _ message: String) {
         Task {
@@ -89,6 +91,7 @@ struct RootView: View {
     @State private var state = Wallet()
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityVoiceOverEnabled) private var speaking
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         TabView(selection: $state.tab) {
@@ -102,10 +105,14 @@ struct RootView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let info = state.toast {
                 HStack {
-                    Image(
-                        systemName: "checkmark.circle.fill"
-                    ).foregroundStyle(theme.ink).accessibilityHidden(
-                        true)
+                    if !typeSize.isAccessibilitySize {
+                        if info.recorded {
+                            SceneRabbit(scene: .recorded).frame(width: 42, height: 40).id(info.id)
+                        } else {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.ink)
+                                .accessibilityHidden(true)
+                        }
+                    }
                     Text(info.message).font(.subheadline)
                     Spacer()
                     if let date = info.jump {

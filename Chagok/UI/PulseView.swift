@@ -8,7 +8,12 @@ struct QuizView: View {
         VStack(alignment: .leading, spacing: 8) {
             Label("어느 쪽에 더 자주 썼을까요?", systemImage: "sparkles").font(.headline)
             if let answer {
-                Text(quiz.correct(answer) ? "정답이에요!" : "함께 확인해 봐요").font(.subheadline.bold())
+                HStack {
+                    if quiz.correct(answer) {
+                        SceneRabbit(scene: .complete).frame(width: 52, height: 48)
+                    }
+                    Text(quiz.correct(answer) ? "정답이에요!" : "함께 확인해 봐요").font(.subheadline.bold())
+                }
                 ForEach(quiz.options, id: \.self) { name in
                     LabeledContent(name, value: "\(quiz.counts[name,default:0])회")
                 }

@@ -1,5 +1,5 @@
 """Verify every target, source, scheme reference and bundle input without a Mac."""
-import json, plistlib, re, xml.etree.ElementTree as XML
+import json, struct, plistlib, re, xml.etree.ElementTree as XML
 from pathlib import Path
 root = Path("Chagok.xcodeproj")
 pbx = (root/"project.pbxproj").read_text()
@@ -22,13 +22,47 @@ assert pbx.count('isa = PBXNativeTarget;')==3
 assert pbx.count('isa = XCRemoteSwiftPackageReference;')==2
 assert pbx.count('isa = PBXBuildFile;') == len(files)+3
 print("OK:",len(ids),"project objects,",len(files),"Swift files, 3 targets, 2 direct packages")
-for mood in ("learning", "saving", "steady", "watching"):
-    folder = Path("Chagok/Assets.xcassets") / f"Rabbit-{mood}.imageset"
+catalog = Path("Chagok/Assets.xcassets")
+style = Path("Chagok/UI/ChagokStyle.swift").read_text()
+model = Path("Chagok/Core/Models.swift").read_text()
+labels = set(json.loads(re.search(r'let categories = (\[.*?\])', model)[1]))
+kind = model.split("enum Kind:", 1)[1].split("var sign:", 1)[0]
+labels.update(re.findall(r'case (?!expense )\w+ = "(.+?)"', kind))
+stamps = dict(re.findall(r'case "(.+?)": "(Stamp-\w+)"', style))
+stamps["미분류"] = re.search(r'default: "(Stamp-\w+)"', style)[1]
+assert set(stamps) == labels and len(set(stamps.values())) == len(labels) == 16
+scenes = set(re.findall(r'case \w+ = "(Rabbit-\w+)"', style))
+moods = {"Rabbit-" + m for m in ("learning", "saving", "steady", "watching")}
+assert len(scenes) == 5
+names = scenes | moods | set(stamps.values())
+assert {f.stem for f in catalog.glob("*.imageset")} == names
+for name in names:
+    folder = catalog / (name + ".imageset")
     config = json.loads((folder / "Contents.json").read_text())
-    svg = XML.parse(folder / config["images"][0]["filename"]).getroot()
+    assert config["properties"]["preserves-vector-representation"]
+    assert config["properties"]["template-rendering-intent"] == "original"
+    assert config["images"][0]["filename"] == name + ".svg"
+    svg = XML.parse(folder / (name + ".svg")).getroot()
     assert svg.tag == "{http://www.w3.org/2000/svg}svg"
-    assert svg.get("viewBox") and config["properties"]["preserves-vector-representation"]
-print("OK: 4 rabbit SVG assets")
+    assert svg.get("viewBox") == ("0 0 64 64" if name.startswith("Stamp-") else "0 0 180 164")
+    assert all(node.tag.split("}")[-1] in {"svg","g","path","rect","ellipse","circle"} for node in svg.iter())
+print("OK: 9 rabbit scenes and 16 distinct category/type illustrations")
+
+assert pbx.count('ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";') == 2
+icons = catalog / "AppIcon.appiconset"
+variants = json.loads((icons / "Contents.json").read_text())["images"]
+assert len(variants) == 3
+assert {entry.get("appearances", [{"value":"default"}])[0]["value"] for entry in variants} == {
+    "default", "dark", "tinted"
+}
+for entry in variants:
+    assert (entry["platform"], entry["idiom"], entry["size"]) == ("ios", "universal", "1024x1024")
+    file = icons / entry["filename"]
+    png = file.read_bytes()
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    assert struct.unpack(">IIBB", png[16:26]) == (1024, 1024, 8, 2), file
+    assert Path("Artwork", file.stem + ".svg").is_file()
+print("OK: 3 RGB app icons, 1024 x 1024, no alpha channel")
 assert 'productName = "GoogleAPIClientForREST_Sheets";' in pbx
 for source in Path("Chagok").rglob("*.swift"):
     code = source.read_text()

@@ -10,11 +10,17 @@
 | 공통 모듈 릴리스 빌드 및 테스트 | swift test -c release -j 4 | 같은 77건 통과 |
 | 공통 로직 타입 검사 | swiftc -typecheck -swift-version 5 -strict-concurrency=targeted Chagok/Core/*.swift | 통과 |
 | 앱·테스트 Swift 구문 검사 | swiftc -frontend -parse | 통과. Apple 프레임워크 타입 검사와 링크는 제외 |
-| 프로젝트와 plist | plutil 및 Scripts/check_project.py | 3개 타깃, Swift 파일 35개, 직접 패키지 2개, 프로젝트 객체 117개, 토끼 벡터 이미지 4개 확인 |
+| 프로젝트와 plist | plutil 및 Scripts/check_project.py | 3개 타깃, Swift 파일 35개, 직접 패키지 2개, 프로젝트 객체 117개, 토끼 SVG 9개, 거래 SVG 16개, 앱 아이콘 PNG 3개 확인 |
 | iOS 27 앱 빌드, SwiftData 2건, Vision 1건, XCUITest 11건, 실화면 캡처 | Scripts/verify-ios.sh | 미실행. 실행 전 확인에서 xcodebuild와 xcrun을 찾지 못해 종료 코드 69 반환 |
 | Google 실계정과 실기기 알림 | 기기 점검표 | 미실행. iPhone과 테스트 계정이 필요함 |
 
 디버그 로그는 [swift-debug.txt](Evidence/swift-debug.txt), 릴리스 로그는 [swift-release.txt](Evidence/swift-release.txt)에 있다. 로그 앞부분의 XCTest 0건은 Linux에서 별도로 실행되는 XCTest 러너의 결과다. Swift Testing 집계는 각 로그의 “Test run with” 행에 있다.
+
+### 1.7 빌드 10 · 이미지
+
+- `python3 Scripts/check_project.py`로 거래 유형과 분류의 이름 매핑, SVG 원본 렌더링 설정, 아이콘의 크기와 색상 형식, Debug 및 Release의 AppIcon 설정을 확인한다.
+- [그림 모음](Artwork/Overview.png)은 에셋 원본을 브라우저에서 렌더링한 비교용 이미지다. iOS 실행 화면은 아직 확인하지 않았다.
+- Xcode에서 `compiledIllustrationsLoadFromAppBundle`을 실행하면 컴파일된 앱에서 SVG 25종을 읽을 수 있는지 확인한다. Linux에서는 이 테스트와 실제 홈 화면의 세 가지 아이콘, 큰 글자, 동작 줄이기 검증을 실행할 수 없다.
 
 ### 1.7 로컬 장부와 선택적 Google 시트 입출력
 

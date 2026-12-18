@@ -34,7 +34,7 @@ struct InboxView: View {
                     }
                     if items.isEmpty {
                         VStack(spacing: 10) {
-                            PocketRabbit(trigger: 0).frame(width: 96, height: 90)
+                            SceneRabbit(scene: .complete).frame(width: 96, height: 90)
                             Text("차곡이와 함께 정리 끝!").font(.headline)
                             Button("돌아가기") { dismiss() }.buttonStyle(.bordered)
                         }.frame(maxWidth: .infinity).padding(.vertical)
@@ -177,7 +177,13 @@ struct InboxView: View {
                             )
                             .transition(reduced ? .identity : .opacity.combined(with: .scale(scale: 0.97)))
                         } else {
-                            PocketRabbit(trigger: 0).frame(width: 125, height: 118)
+                            Group {
+                                if items.isEmpty {
+                                    SceneRabbit(scene: .complete)
+                                } else {
+                                    PocketRabbit(trigger: 0, mood: .learning)
+                                }
+                            }.frame(width: 125, height: 118)
                             Text(items.isEmpty ? "차곡이와 함께 정리 끝!" : "미룬 제안 \(items.count)건이 남았어요").font(
                                 .headline)
                             if !items.isEmpty {
@@ -231,7 +237,7 @@ struct InboxView: View {
                 let date = rows[0].date
                 state.toast = Feedback(
                     message: "\(rows.count)건 확정" + " · 정리 완료", undo: undo,
-                    jump: Seoul.month(date) == state.month ? nil : date)
+                    jump: Seoul.month(date) == state.month ? nil : date, recorded: true)
                 if state.book.inbox.isEmpty
                     || !state.book.inbox.contains(where: { scope?.contains($0.id) == true })
                 {
@@ -438,7 +444,7 @@ private struct SwipeProposal: View {
             if duplicate {
                 Label("같은 거래인가요?", systemImage: "square.on.square").foregroundStyle(theme.ink).font(.headline)
             } else {
-                CategoryStamp(name: row.category)
+                CategoryStamp(name: row.kind == .expense ? row.category : row.kind.rawValue, size: 48)
             }
             Text(row.display).font(.title3.bold()).multilineTextAlignment(.center)
             Text(row.amount?.won ?? "금액 확인 필요").font(.largeTitle.bold()).monospacedDigit()
@@ -547,7 +553,8 @@ private struct SwipeProposal: View {
                 await state.refresh()
                 state.toast = Feedback(
                     message: label, undo: action,
-                    jump: d == .confirm && Seoul.month(snapshot.date) != state.month ? snapshot.date : nil)
+                    jump: d == .confirm && Seoul.month(snapshot.date) != state.month ? snapshot.date : nil,
+                    recorded: d == .confirm)
             } catch {
                 if case CaptureError.changed = error {
                     try? await Store.shared.update { try $0.recheck([snapshot.id]) }

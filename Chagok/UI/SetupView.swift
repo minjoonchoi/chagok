@@ -3,6 +3,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 struct SetupView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(Wallet.self) private var state
     @Environment(\.openURL) private var openURL
     @AppStorage("haru.setup.source") private var selection = ShortcutSource.toss.rawValue
@@ -28,9 +29,14 @@ struct SetupView: View {
     var body: some View {
         List {
             Section {
-                Picker("기록할 곳", selection: $selection) {
-                    ForEach(ShortcutSource.allCases) { Text($0.rawValue).tag($0.rawValue) }
-                }.accessibilityIdentifier("financeSource")
+                HStack(spacing: 10) {
+                    if !progress.hasAttempt && !typeSize.isAccessibilitySize {
+                        SceneRabbit(scene: .shortcut).frame(width: 56, height: 52)
+                    }
+                    Picker("기록할 곳", selection: $selection) {
+                        ForEach(ShortcutSource.allCases) { Text($0.rawValue).tag($0.rawValue) }
+                    }.accessibilityIdentifier("financeSource")
+                }
             } footer: {
                 Text(
                     "알림은 제안으로 모으고 확정한 건만 등록해요. 토스와 카드사 중 한 곳부터 연결하세요. 여러 앱을 연결할 때는 출처에 각 앱 이름을 넣어 주세요. 겹치는 기록은 ‘거래 제안’에서 비교할 수 있어요."

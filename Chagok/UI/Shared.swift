@@ -231,7 +231,13 @@ struct LedgerSummary: View {
                         HStack(spacing: 4) {
                             headline.fixedSize(horizontal: true, vertical: true)
                             Spacer(minLength: 0)
-                            PocketRabbit(trigger: totals.spend, mood: pulse.mood).frame(width: 92, height: 82)
+                            Group {
+                                if state.book.rows.isEmpty {
+                                    SceneRabbit(scene: .welcome)
+                                } else {
+                                    PocketRabbit(trigger: totals.spend, mood: pulse.mood)
+                                }
+                            }.frame(width: 92, height: 82)
                         }
                     }
                     headline.fixedSize(horizontal: false, vertical: true)

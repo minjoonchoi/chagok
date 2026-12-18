@@ -1,7 +1,20 @@
 #if !SWIFT_PACKAGE
     import Testing
     import Foundation
+    import UIKit
     @testable import Haru
+
+    @MainActor @Test func compiledIllustrationsLoadFromAppBundle() {
+        let stamps = (categories + Kind.allCases.filter { $0 != .expense }.map(\.rawValue)).map {
+            CategoryStamp.asset(for: $0)
+        }
+        #expect(Set(stamps).count == 16)
+        let moods = ["learning", "saving", "steady", "watching"].map { "Rabbit-" + $0 }
+        for name in stamps + moods + RabbitScene.allCases.map(\.rawValue) {
+            let image = UIImage(named: name)
+            #expect(image != nil, "Cannot load \(name) from the compiled asset catalog")
+        }
+    }
 
     @Test func simultaneousIntentWrites() async throws {
         let store = Store(memory: true)

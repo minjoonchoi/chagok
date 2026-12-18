@@ -4,6 +4,7 @@ import UIKit
 
 struct CaptureView: View {
     @Environment(\.chagokTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(Wallet.self) private var state
     @Environment(\.dismiss) private var dismiss
     @State private var photos: [PhotosPickerItem] = []
@@ -32,8 +33,13 @@ struct CaptureView: View {
                             selection: $photos, maxSelectionCount: 10, selectionBehavior: .ordered,
                             matching: .images
                         ) {
-                            Label("거래 내역 캡처 선택", systemImage: "photo.on.rectangle.angled").frame(
-                                minHeight: 44)
+                            HStack(spacing: 12) {
+                                if !typeSize.isAccessibilitySize {
+                                    SceneRabbit(scene: .capture).frame(width: 60, height: 56)
+                                }
+                                Text("거래 내역 캡처 선택")
+                            }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
                         }.accessibilityIdentifier("choosePhotos").disabled(progress > 0)
                     } header: {
                         Text("한 번에 최대 10장")

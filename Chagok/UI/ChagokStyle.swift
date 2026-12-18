@@ -55,40 +55,61 @@ struct PocketRabbit: View {
             .accessibilityHidden(true).allowsHitTesting(false)
     }
 }
+enum RabbitScene: String, CaseIterable {
+    case welcome = "Rabbit-Welcome"
+    case shortcut = "Rabbit-Shortcut"
+    case capture = "Rabbit-Capture"
+    case recorded = "Rabbit-Recorded"
+    case complete = "Rabbit-Complete"
+}
+
+struct SceneRabbit: View {
+    let scene: RabbitScene
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var appeared = false
+
+    var body: some View {
+        let reward = scene == .recorded || scene == .complete
+        let spring = reward && !reduced && !appeared
+        Image(decorative: scene.rawValue).renderingMode(.original).resizable().scaledToFit()
+            .scaleEffect(spring ? 0.76 : 1, anchor: .bottom)
+            .rotationEffect(.degrees(spring ? -8 : 0))
+            .onAppear {
+                withAnimation(reduced ? nil : .spring(duration: 0.38, bounce: 0.38)) { appeared = true }
+            }
+            .accessibilityHidden(true).allowsHitTesting(false)
+    }
+}
+
 struct CategoryStamp: View {
     let name: String
-    private var symbol: String {
+    var size: CGFloat = 36
+    static func asset(for name: String) -> String {
         switch name {
-        case "식비": "fork.knife"
-        case "카페": "cup.and.saucer.fill"
-        case "장보기": "basket.fill"
-        case "교통": "bus.fill"
-        case "주거·통신": "house.fill"
-        case "육아·돌봄": "heart.fill"
-        case "보험": "shield.fill"
-        case "구독": "play.rectangle.fill"
-        case "의료": "cross.fill"
-        case "여가": "sparkles"
-        case "수입": "arrow.down.left"
-        case "이체", "정산": "arrow.left.arrow.right"
-        case "환불": "arrow.uturn.backward"
-        default: "tag.fill"
-        }
-    }
-    private var color: Color {
-        switch name {
-        case "카페", "장보기": ChagokTheme.color(0x865221, 0xF4C193)
-        case "교통", "구독", "이체": ChagokTheme.lilac.ink
-        case "수입", "환불", "의료": ChagokTheme.mint.ink
-        default: ChagokTheme.peach.ink
+        case "식비": "Stamp-Meal"
+        case "카페": "Stamp-Cafe"
+        case "장보기": "Stamp-Market"
+        case "교통": "Stamp-Transit"
+        case "주거·통신": "Stamp-Home"
+        case "육아·돌봄": "Stamp-Care"
+        case "보험": "Stamp-Insurance"
+        case "구독": "Stamp-Subscription"
+        case "의료": "Stamp-Health"
+        case "여가": "Stamp-Leisure"
+        case "기타": "Stamp-Other"
+        case "수입": "Stamp-Income"
+        case "이체": "Stamp-Transfer"
+        case "정산": "Stamp-Settlement"
+        case "환불": "Stamp-Refund"
+        default: "Stamp-Unsorted"
         }
     }
     var body: some View {
-        Image(systemName: symbol).font(.system(size: 15, weight: .medium)).foregroundStyle(color)
-            .frame(width: 36, height: 36).background(color.opacity(0.11), in: Circle()).accessibilityHidden(
-                true)
+        Image(decorative: Self.asset(for: name)).renderingMode(.original).resizable().scaledToFit()
+            .frame(width: size, height: size).accessibilityHidden(true)
     }
 }
+
 struct ThemePicker: View {
     @AppStorage("haru.theme") private var selected = ChagokTheme.peach
     @Environment(\.accessibilityReduceMotion) private var reduced
