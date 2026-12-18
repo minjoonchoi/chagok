@@ -144,9 +144,9 @@ import XCTest
         XCTAssertTrue(app.navigationBars["식비"].waitForExistence(timeout: 5))
         capture("07-food")
     }
-    func testOfflineAndAccessibility() {
+    func testLocalAndAccessibility() {
         let app = launch([
-            "-fixtures", "-offline", "-AppleInterfaceStyle", "Dark",
+            "-fixtures", "-AppleInterfaceStyle", "Dark",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
         ])
         XCTAssertTrue(app.buttons["reviewLink"].waitForExistence(timeout: 7))
@@ -154,9 +154,9 @@ import XCTest
         app.swipeUp()
         capture("09-accessibility-transactions")
         app.terminate()
-        let normal = launch(["-fixtures", "-offline"])
+        let normal = launch(["-fixtures"])
         XCTAssertTrue(normal.buttons["reviewLink"].waitForExistence(timeout: 7))
-        capture("10-offline")
+        capture("10-local")
     }
     func testGuidedSetupAndResume() {
         let app = launch([

@@ -70,26 +70,15 @@ struct Entry: Identifiable, Equatable, Codable, Sendable {
     var excluded = false
     var review: Review = .ready
     var revision = 1
-    var sent = 0
-    var skipped = 0
     var deleted = false
     var move: Movement?
     var proposal: Proposal?
     var confirmed: Bool { !deleted && review == .ready && proposal == nil }
     var display: String { merchant.isEmpty ? kind.rawValue : merchant }
     var value: Int64 { amount ?? 0 }
-    var pending: Bool {
-        (proposal == nil || proposal?.cleanup == true || sent > 0) && revision > max(sent, skipped)
-            && (confirmed || sent > 0 || deleted || revision > 1)
-    }
     var key: String { Parser.normalize(merchant) }
 }
 
-struct Destination: Codable, Equatable, Sendable {
-    var account: String
-    var document: String
-    var tab: Int
-}
 struct Preferences: Codable, Equatable, Sendable {
     private var storedDirectory: Directory?
     var directory: Directory {
@@ -102,9 +91,6 @@ struct Preferences: Codable, Equatable, Sendable {
     var receipts: [String: ShortcutReceipt]?
     var lastInput: Date?
     var status = ""
-    var destination: Destination?
-    var lastSync: Date?
-    var failure: SyncFailure?
 }
 
 enum LedgerError: String, Error, LocalizedError {
@@ -113,7 +99,6 @@ enum LedgerError: String, Error, LocalizedError {
     case refund = "원거래의 날짜와 남은 환불 가능 금액을 확인해 주세요."
     case changed = "거래가 변경됐어요. 다시 열어 확인해 주세요."
     case storage = "기기 저장소를 열지 못했어요. 잠금 해제 후 다시 시도해 주세요."
-    case conflict = "기존 시트와 같은 Google 계정으로 연결해 주세요."
     var errorDescription: String? { rawValue }
 }
 

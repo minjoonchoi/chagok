@@ -143,10 +143,6 @@ actor Store {
             _ = try book.ingest(Notice(title: "봄식당", body: "카드 승인 12,500원", source: "가상은행", time: now))
             _ = try book.ingest(Notice(body: "김민수에게 50,000원 송금", source: "가상은행", time: now))
             book.prefs.budgets[Seoul.text(now, "yyyy-MM")] = 1_100_000
-            if ProcessInfo.processInfo.arguments.contains("-offline") {
-                book.prefs.failure = .offline
-                book.prefs.destination = Destination(account: "test", document: "test", tab: 1)
-            }
             return book
         }
     }

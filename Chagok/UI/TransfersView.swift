@@ -7,7 +7,6 @@ extension Wallet {
                 let change = try await Store.shared.update(work)
                 await refresh()
                 toast = Feedback(message: message, undo: change)
-                await Sync.shared.run()
             } catch { problem = error.localizedDescription }
         }
     }

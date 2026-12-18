@@ -1,5 +1,4 @@
 import Combine
-import GoogleSignIn
 import SwiftUI
 
 @main struct ChagokApp: App {
@@ -9,9 +8,7 @@ import SwiftUI
                 .environment(\.locale, Locale(identifier: "ko_KR"))
                 .environment(\.calendar, Seoul.calendar)
                 .environment(\.timeZone, Seoul.calendar.timeZone)
-                .onOpenURL { url in
-                    if Sync.shared.configured { _ = GIDSignIn.sharedInstance.handle(url) }
-                }
+                .onOpenURL { SheetTransfer.handleCallback($0) }
         }
     }
 }
@@ -64,7 +61,6 @@ struct Feedback: Identifiable {
         toast = Feedback(
             message: (jump ? Seoul.text(row.date, "M월") + "에 기록했어요" : message),
             undo: action, jump: jump ? row.date : nil)
-        Task { await Sync.shared.run() }
     }
     func quick(_ row: Entry, _ message: String) {
         Task {
@@ -82,7 +78,6 @@ struct Feedback: Identifiable {
             do {
                 try await Store.shared.update { try $0.undo(action) }
                 await refresh()
-                await Sync.shared.run()
             } catch { problem = error.localizedDescription }
         }
     }
@@ -153,7 +148,6 @@ struct RootView: View {
         .task(id: phase) {
             guard phase == .active else { return }
             await state.refresh()
-            Task { await Sync.shared.run() }
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(30)) } catch { break }
                 await state.refresh()

@@ -65,9 +65,8 @@ extension Ledger {
                 throw LedgerError.changed
             }
             if old.proposal != nil && row.proposal == nil && !linking { throw LedgerError.changed }
-            if old.confirmed && row.proposal != nil { row.proposal?.cleanup = true }
             row.revision += 1
-            row.sent = old.sent
+            row.author = old.author
         }
         if row.review == .ready && !row.deleted {
             guard row.value > 0 && row.value <= .limit else { throw LedgerError.amount }

@@ -5,7 +5,6 @@ struct Proposal: Codable, Equatable, Sendable {
     var page: Int?
     var warnings: [String] = []
     var separateFrom: Set<UUID> = []
-    var cleanup = false
 }
 extension Entry {
     var selectable: Bool {
@@ -138,7 +137,7 @@ extension Ledger {
             throw LedgerError.changed
         }
         var row = changed
-        row.proposal = old.proposal ?? Proposal(cleanup: old.sent > 0)
+        row.proposal = old.proposal ?? Proposal()
         if let id = old.duplicateOf, row.duplicateOf == nil { row.proposal?.separateFrom.insert(id) }
         if !row.deleted && row.review == .ready {
             row.proposal?.warnings = []

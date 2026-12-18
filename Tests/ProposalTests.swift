@@ -21,12 +21,12 @@ private let sms = Notice(title: "가을마트", body: "카드 승인 7,300원", 
     b = Ledger(rows: restored, prefs: b.prefs)
     #expect(b.list(noon, now: noon + 100).isEmpty)
     #expect(Totals(b.rows, include: true).spend == 0 && b.questions.count == 2)
-    #expect(b.rows.allSatisfy { !$0.pending })
-    #expect(try UploadPlan(ledger: b, matrix: [UploadPlan.columns]).versions.isEmpty)
+    #expect(b.rows.allSatisfy { !$0.confirmed })
+    #expect(SheetArchive(b).rows.isEmpty)
     let selection = [b.rows[0]]
     let undo = try b.confirm(selection)
     #expect(Totals(b.rows).spend == 13000 && b.inbox.count == 1)
-    #expect(try UploadPlan(ledger: b, matrix: [UploadPlan.columns]).writes.count == 1)
+    #expect(SheetArchive(b).rows.count == 1)
     #expect(throws: LedgerError.changed) { try b.confirm(selection) }
     try b.undo(undo)
     #expect(b.questions.count == 2 && Totals(b.rows).spend == 0)
@@ -108,9 +108,9 @@ private let sms = Notice(title: "가을마트", body: "카드 승인 7,300원", 
     var removed = b.rows[0]
     removed.deleted = true
     let undo = try b.revise(removed)
-    #expect(b.inbox.isEmpty && !b.rows[0].pending)
+    #expect(b.inbox.isEmpty)
     try b.undo(undo)
-    #expect(b.questions.count == 1 && !b.rows[0].confirmed && !b.rows[0].pending)
+    #expect(b.questions.count == 1 && !b.rows[0].confirmed)
 }
 @Test func quizUsesOnlyConfirmedExpensesAndAvoidsTies() throws {
     var cafe = sample()
@@ -133,24 +133,19 @@ private let sms = Notice(title: "가을마트", body: "카드 승인 7,300원", 
     _ = try b.receive(sms)
     let before = b.questions
     let undo = try b.classifyProposals(before, as: "교통")
-    #expect(b.inbox.count == 2 && b.rows.allSatisfy { $0.category == "교통" && !$0.pending })
+    #expect(b.inbox.count == 2 && b.rows.allSatisfy { $0.category == "교통" && !$0.confirmed })
     #expect(throws: LedgerError.changed) { try b.confirm(before) }
     try b.undo(undo)
     #expect(b.questions.map(\.category) == before.map(\.category))
     #expect(Totals(b.rows).spend == 0)
 }
-@Test func confirmationUndoHandlesLostSheetResponse() throws {
+@Test func undoDoesNotAlterAnExportedSnapshot() throws {
     var b = Ledger()
     _ = try b.receive(card)
     let reversal = try b.confirm(b.questions)
-    let first = try UploadPlan(ledger: b, matrix: [UploadPlan.columns])
+    let copy = SheetArchive(b)
     try b.undo(reversal)
-    let matrix: [[Any]] = [UploadPlan.columns, try #require(first.writes.first?.cells)]
-    let second = try UploadPlan(ledger: b, matrix: matrix)
-    let cells = try #require(second.writes.first?.cells)
-    #expect(cells[12] as? Bool == true)
-    #expect(cells.prefix(8).allSatisfy { ($0 as? String) == "" })
-    #expect(b.questions.count == 1)
+    #expect(copy.rows.count == 1 && SheetArchive(b).rows.isEmpty && b.questions.count == 1)
 }
 
 @Test func swipeRequiresHorizontalRelease() {
@@ -169,7 +164,7 @@ private let sms = Notice(title: "가을마트", body: "카드 승인 7,300원", 
     let duplicate = b.rows[1]
     #expect(duplicate.simpleDuplicate)
     let left = try b.swipe(.exclude, row: duplicate, prior: original)
-    #expect(b.inbox.isEmpty && b.rows[0] == original && !b.rows[1].pending)
+    #expect(b.inbox.isEmpty && b.rows[0] == original)
     #expect(Totals(b.rows).spend == 12500)
     try b.undo(left)
     let restored = b.rows[1]

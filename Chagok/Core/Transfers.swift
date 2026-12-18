@@ -138,7 +138,7 @@ extension Ledger {
         }
         let group = UUID()
         for var row in [a, b] {
-            if row.proposal == nil { row.proposal = Proposal(cleanup: row.confirmed || row.sent > 0) }
+            if row.proposal == nil { row.proposal = Proposal() }
             if separate {
                 row.move?.rejected.insert(row.id == a.id ? b.id : a.id)
             } else {
@@ -165,7 +165,7 @@ extension Ledger {
         let before = prefs.directory
         if let rule = TransferRule(a, b) { prefs.directory.rules.remove(rule) }
         for var row in [a, b] {
-            if row.proposal == nil { row.proposal = Proposal(cleanup: row.confirmed || row.sent > 0) }
+            if row.proposal == nil { row.proposal = Proposal() }
             row.kind = row.move?.priorKind ?? .transfer
             row.excluded = row.move?.priorExcluded ?? false
             row.review = row.move?.incoming == true ? .incoming : .transfer

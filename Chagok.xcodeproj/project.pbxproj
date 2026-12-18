@@ -185,6 +185,23 @@
             isa = PBXBuildFile;
             fileRef = EC0C9AC9709D543A38363779;
         };
+		B431BFE3311700D031007ABC = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/google-api-objectivec-client-for-rest.git";
+			requirement = {
+				kind = "exactVersion";
+				version = "5.5.1";
+			};
+		};
+		B431BFE3311700D031007ABD = {
+			isa = XCSwiftPackageProductDependency;
+			package = B431BFE3311700D031007ABC;
+			productName = "GoogleAPIClientForREST_Sheets";
+		};
+		B431BFE3311700D031007ABE = {
+			isa = PBXBuildFile;
+			productRef = B431BFE3311700D031007ABD;
+		};
 		759730A97E4373F3A0EE1280 = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/google/GoogleSignIn-iOS.git";
@@ -249,7 +266,7 @@
 		157C42AF101695FD98172F07 = {
 			isa = PBXFileReference;
 			lastKnownFileType = "sourcecode.swift";
-			path = "Chagok/Services/Sync.swift";
+			path = "Chagok/Services/SheetTransfer.swift";
 			sourceTree = "<group>";
 		};
 		C2669FD8574033946EE4CCCA = {
@@ -372,7 +389,7 @@
 		963465A0D22B1B1826BAB9FA = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
-			files = (5C926740BC495DC79FDD7FDB, );
+			files = (5C926740BC495DC79FDD7FDB, B431BFE3311700D031007ABE, );
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		901C7E7141DDC444F29B112A = {
@@ -396,8 +413,8 @@
 				GENERATE_INFOPLIST_FILE = "NO";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks", );
 				INFOPLIST_FILE = "Chagok/Info.plist";
-				CURRENT_PROJECT_VERSION = 8;
-				MARKETING_VERSION = "1.6.1";
+				CURRENT_PROJECT_VERSION = 9;
+				MARKETING_VERSION = "1.7";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "AccentColor";
 				OTHER_LDFLAGS = ("$(inherited)", "-ObjC", );
 				ENABLE_PREVIEWS = "YES";
@@ -415,8 +432,8 @@
 				GENERATE_INFOPLIST_FILE = "NO";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks", );
 				INFOPLIST_FILE = "Chagok/Info.plist";
-				CURRENT_PROJECT_VERSION = 8;
-				MARKETING_VERSION = "1.6.1";
+				CURRENT_PROJECT_VERSION = 9;
+				MARKETING_VERSION = "1.7";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "AccentColor";
 				OTHER_LDFLAGS = ("$(inherited)", "-ObjC", );
 				ENABLE_PREVIEWS = "YES";
@@ -439,7 +456,7 @@
 			buildPhases = (700DA88208DD287D3FBECB19, 963465A0D22B1B1826BAB9FA, F358496257AD8323A6AFB9CC, );
 			buildRules = ();
 			dependencies = ();
-			packageProductDependencies = (E45695593A71979EE6E52071, );
+			packageProductDependencies = (E45695593A71979EE6E52071, B431BFE3311700D031007ABD, );
 		};
 		E6A279C22B8CA9C31F29EB84 = {
 			isa = PBXFileReference;
@@ -456,7 +473,7 @@
 		C3767A927CCBBEB738AEF665 = {
 			isa = PBXFileReference;
 			lastKnownFileType = "sourcecode.swift";
-			path = "Tests/SyncTests.swift";
+			path = "Tests/SheetTransferTests.swift";
 			sourceTree = "<group>";
 		};
 		BC7EB76B251822782DA55566 = {
@@ -723,7 +740,7 @@
 			productRefGroup = FBDC4F23F93125BBEEAE800C;
 			projectDirPath = "";
 			projectRoot = "";
-			packageReferences = (759730A97E4373F3A0EE1280, );
+			packageReferences = (759730A97E4373F3A0EE1280, B431BFE3311700D031007ABC, );
 			targets = (1C8BFF847DA53688DF5FAEFC, CA3D032D0DE27F1642511024, 9A8308F1464CEBC92332D60E, );
 		};
 	};

@@ -1,165 +1,175 @@
 import Foundation
 
-#if canImport(FoundationNetworking)
-    import FoundationNetworking
-#endif
-
-enum SyncFailure: String, Codable, LocalizedError {
-    case auth = "기록은 저장됐어요. 기존 Google 계정으로 다시 연결해 주세요."
-    case format = "시트의 거래 탭, 열 제목 또는 거래 ID가 달라 전송을 멈췄어요. 시트 변경 이력을 확인해 주세요."
-    case offline = "이 기기에 저장됐어요. 연결이 복구되면 다시 시도해 주세요."
-    case configuration = "Google 연결 설정이 필요해요. README의 iOS 클라이언트 설정을 확인해 주세요."
-    case access = "시트 접근 권한과 Sheets API 설정을 확인해 주세요."
-    var errorDescription: String? { rawValue }
+enum TransferError: Error, Equatable, LocalizedError {
+    case configuration, auth, access, read, write, invalidLink, invalidSheet
+    case row(Int)
+    case limit, changed, empty
+    var errorDescription: String? {
+        switch self {
+        case .configuration: return "Google 설정이 필요해요. 앱의 OAuth 클라이언트 설정을 확인해 주세요."
+        case .auth: return "로그인과 시트 접근 권한을 확인해 주세요. 기기 장부는 그대로예요."
+        case .access: return "문서를 열 수 없어요. 차곡에서 내보낸 계정과 링크를 확인해 주세요."
+        case .read: return "시트를 읽지 못했어요. 인터넷 연결과 ‘거래’ 탭을 확인해 주세요."
+        case .write: return "내보내기 결과를 확인하지 못했어요. 다시 시도하기 전에 Google Drive에서 새 문서를 확인해 주세요."
+        case .invalidLink: return "차곡에서 내보낸 Google 시트의 링크나 문서 ID를 입력해 주세요."
+        case .invalidSheet: return "‘거래’ 탭의 열 제목과 순서를 확인해 주세요. 가져온 거래가 없어요."
+        case .row(let n): return "거래 탭 \(n)행의 값, ID 또는 환불 연결을 확인해 주세요. 기기 장부는 그대로예요."
+        case .limit: return "한 번에 거래 49,999건까지 처리할 수 있어요."
+        case .changed: return "미리보기 이후 장부가 바뀌었어요. 다시 미리보기를 열어 주세요."
+        case .empty: return "내보낼 확정 거래가 없어요."
+        }
+    }
 }
 
-struct SheetWrite {
-    let line: Int
-    let cells: [Any]
+// Typed literal cells. Never interpret text beginning with '=' as a formula.
+enum SheetCell: Equatable, Sendable {
+    case text(String)
+    case number(Int64)
+    case flag(Bool)
+    var string: String? {
+        if case .text(let v) = self { return v }
+        return nil
+    }
+    var int: Int64? {
+        if case .number(let v) = self { return v }
+        return nil
+    }
+    var bool: Bool? {
+        if case .flag(let v) = self { return v }
+        return nil
+    }
 }
 
-struct UploadPlan {
+struct SheetArchive: Sendable {
     static let columns = [
         "거래 일시", "유형", "금액", "사용처", "카테고리", "결제수단", "고정비", "통계 제외", "거래 ID", "작성자 ID", "원거래 ID", "버전", "삭제",
     ]
-    var writes: [SheetWrite] = []
-    var versions: [UUID: Int] = [:]
-
-    init(ledger: Ledger, matrix: [[Any]]) throws {
-        guard (matrix.first as? [String]) == Self.columns else { throw SyncFailure.format }
-        let all = Dictionary(uniqueKeysWithValues: ledger.rows.map { ($0.id, $0) })
-        var remote = [UUID: (Int, Int)]()
-        for (offset, cells) in matrix.enumerated().dropFirst() {
-            if cells.isEmpty { continue }
-            guard cells.count == 13, let key = cells[8] as? String, let id = UUID(uuidString: key),
-                let rev = cells[11] as? Int, let local = all[id], rev > 0,
-                remote[id] == nil, rev >= local.sent && rev <= local.revision,
-                (cells[9] as? String) == local.author.uuidString
-            else { throw SyncFailure.format }
-            if rev == local.revision && !(NSArray(array: cells).isEqual(to: Self.cells(local))) {
-                throw SyncFailure.format
+    static let header = columns.map(SheetCell.text)
+    static let limit = 49_999
+    let rows: [Entry]
+    init(_ book: Ledger) {
+        rows = book.rows.filter { $0.confirmed && !$0.shadow }.sorted { $0.date < $1.date }
+    }
+    func matrix() throws -> [[SheetCell]] {
+        guard !rows.isEmpty else { throw TransferError.empty }
+        guard rows.count <= Self.limit else { throw TransferError.limit }
+        let clock = ISO8601DateFormatter()
+        return [Self.header]
+            + rows.map { row -> [SheetCell] in
+                [
+                    .text(clock.string(from: row.date)), .text(row.kind.rawValue), .number(row.value),
+                    .text(Parser.safe(row.merchant)), .text(row.category), .text(Parser.safe(row.method)),
+                    .flag(row.fixed), .flag(row.excluded), .text(row.id.uuidString),
+                    .text(row.author.uuidString),
+                    .text(row.original?.uuidString ?? ""), .number(Int64(row.revision)), .flag(false),
+                ]
             }
-            remote[id] = (offset + 1, rev)
-        }
-        var line = matrix.count + 1
-        for row in ledger.rows {
-            let location = remote[row.id]
-            if location == nil && row.sent > 0 && row.confirmed && !row.shadow { throw SyncFailure.format }
-            guard row.pending else { continue }
-            if let (n, v) = location {
-                if v < row.revision { writes.append(SheetWrite(line: n, cells: Self.cells(row))) }
-            } else if row.confirmed && !row.shadow {
-                guard line <= 50_000 else { throw SyncFailure.format }
-                writes.append(SheetWrite(line: line, cells: Self.cells(row)))
-                line += 1
-            } else {
-                // Negative receipt marks a local-only revision with no row on the server.
-                versions[row.id] = -row.revision
+    }
+    static func documentID(_ input: String) throws -> String {
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let valid = { (s: String) in s.wholeMatch(of: #/[A-Za-z0-9_-]{10,200}/#) != nil }
+        if valid(text) { return text }
+        guard let u = URLComponents(string: text), u.scheme == "https", u.host == "docs.google.com",
+            u.user == nil, u.password == nil, u.port == nil,
+            let match = u.percentEncodedPath.wholeMatch(
+                of: #//spreadsheets/(?:u/[0-9]+/)?d/([A-Za-z0-9_-]{10,200})(?:/.*)?/#)
+        else { throw TransferError.invalidLink }
+        return String(match.1)
+    }
+}
+
+// The preview is a local snapshot. The final commit needs neither OAuth nor a second network read.
+struct SheetImport: Sendable {
+    let additions: [Entry]
+    let skipped: Int
+    private let before: [Entry]
+    var reviewCount: Int { additions.filter { !$0.confirmed }.count }
+    var confirmedCount: Int { additions.count - reviewCount }
+
+    init(_ matrix: [[SheetCell]], into book: Ledger, now: Date = Date()) throws {
+        guard matrix.first == SheetArchive.header else { throw TransferError.invalidSheet }
+        guard matrix.count <= SheetArchive.limit + 1 else { throw TransferError.limit }
+        before = book.rows
+        let clock = ISO8601DateFormatter()
+        var seen = Set<UUID>()
+        var known = Dictionary(uniqueKeysWithValues: book.rows.map { ($0.id, $0) })
+        var ignored = 0
+        var parsed: [(Int, Entry)] = []
+        for (index, cells) in matrix.enumerated().dropFirst() {
+            if cells.allSatisfy({ $0 == .text("") }) { continue }
+            let n = index + 1
+            guard cells.count == 13, let id = UUID(uuidString: cells[8].string ?? ""),
+                seen.insert(id).inserted,
+                let deleted = cells[12].bool
+            else { throw TransferError.row(n) }
+            // Legacy tombstones and existing IDs (including local deletions) never change the device.
+            if deleted || known[id] != nil {
+                ignored += 1
                 continue
             }
-            versions[row.id] = row.revision
+            guard let stamp = cells[0].string, let date = clock.date(from: stamp),
+                clock.string(from: date) == stamp,
+                let kind = Kind(rawValue: cells[1].string ?? ""), let amount = cells[2].int, amount > 0,
+                amount <= .limit,
+                let merchant = cells[3].string, let category = cells[4].string, categories.contains(category),
+                let method = cells[5].string, let fixed = cells[6].bool, let excluded = cells[7].bool,
+                let author = UUID(uuidString: cells[9].string ?? ""), let base = cells[10].string,
+                let version = cells[11].int, version > 0, version <= Int32.max,
+                kind == .refund ? UUID(uuidString: base) != nil : base.isEmpty
+            else { throw TransferError.row(n) }
+            let entry = Entry(
+                id: id, author: author, date: date, received: now, kind: kind, amount: amount,
+                merchant: Parser.safe(merchant), category: category, method: Parser.safe(method),
+                source: "Google 시트",
+                original: UUID(uuidString: base), fixed: fixed, excluded: excluded, revision: Int(version))
+            parsed.append((n, entry))
         }
-    }
-    static func cells(_ entry: Entry) -> [Any] {
-        let common: [Any] = [
-            entry.id.uuidString, entry.author.uuidString,
-            entry.confirmed ? (entry.original?.uuidString ?? "") : "", entry.revision,
-            !entry.confirmed || entry.shadow,
-        ]
-        guard entry.confirmed && !entry.shadow else { return Array(repeating: "", count: 8) + common }
-        let first: [Any] = [
-            ISO8601DateFormatter().string(from: entry.date), entry.kind.rawValue,
-            entry.value, entry.merchant, entry.category, entry.method, entry.fixed, entry.excluded,
-        ]
-        return first + common
-    }
-}
-
-extension Ledger {
-    mutating func acknowledge(_ versions: [UUID: Int]) {
-        for i in rows.indices {
-            if let version = versions[rows[i].id], version <= rows[i].revision {
-                if version < 0 {
-                    rows[i].skipped = max(rows[i].skipped, -version)
-                } else {
-                    rows[i].sent = max(rows[i].sent, version)
+        // A sheet may be sorted newest first. Always validate the parent before a refund.
+        let local = Dictionary(
+            grouping: book.rows.filter { !$0.deleted && !$0.shadow && $0.review != .duplicate },
+            by: { $0.value })
+        var available = [UUID: Int64]()
+        for row in book.rows where row.confirmed && row.kind == .expense { available[row.id] = row.value }
+        for row in book.rows where row.confirmed && row.kind == .refund {
+            if let id = row.original { available[id, default: 0] -= row.value }
+        }
+        var result = [Entry]()
+        for (n, var row) in parsed.filter({ $0.1.kind != .refund }) + parsed.filter({ $0.1.kind == .refund })
+        {
+            if let id = row.original {
+                guard let parent = known[id], !parent.deleted, parent.kind == .expense,
+                    parent.date <= row.date,
+                    let balance = available[id], row.value <= balance
+                else { throw TransferError.row(n) }
+                row.category = parent.category
+                row.merchant = parent.merchant
+                row.fixed = parent.fixed
+                row.excluded = parent.excluded
+                if !parent.confirmed {
+                    row.original = nil
+                    row.review = .refund
+                    row.proposal = Proposal()
                 }
             }
-        }
-        prefs.lastSync = Date()
-        prefs.failure = nil
-    }
-}
-
-struct SheetsClient: Sendable {
-    let token: String
-    let session: URLSession
-    init(token: String, session: URLSession = .shared) {
-        self.token = token
-        self.session = session
-    }
-
-    private func request(_ path: String, body: [String: Any]? = nil) async throws -> [String: Any] {
-        guard let url = URL(string: "https://sheets.googleapis.com/v4/spreadsheets" + path) else {
-            throw SyncFailure.format
-        }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-        if let body {
-            request.httpMethod = "POST"
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        }
-        let (data, response) = try await session.data(for: request)
-        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-        switch code {
-        case 200..<300: break
-        case 401: throw SyncFailure.auth
-        case 403, 404: throw SyncFailure.access
-        case 429, 500...599, 0: throw SyncFailure.offline
-        default: throw SyncFailure.format
-        }
-        guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw SyncFailure.format
-        }
-        return result
-    }
-    func create(account: String) async throws -> Destination {
-        let header = UploadPlan.columns.map { ["userEnteredValue": ["stringValue": $0]] }
-        let tab: [String: Any] = [
-            "properties": [
-                "title": "거래",
-                "gridProperties": ["frozenRowCount": 1, "rowCount": 50_000, "columnCount": 13],
-            ],
-            "data": [["rowData": [["values": header]]]],
-        ]
-        let response = try await request(
-            "", body: ["properties": ["title": "차곡 가계부", "timeZone": "Asia/Seoul"], "sheets": [tab]])
-        guard let doc = response["spreadsheetId"] as? String,
-            let sheets = response["sheets"] as? [[String: Any]],
-            let props = sheets.first?["properties"] as? [String: Any],
-            let id = props["sheetId"] as? Int
-        else { throw SyncFailure.format }
-        return Destination(account: account, document: doc, tab: id)
-    }
-    func upload(_ ledger: Ledger, to target: Destination) async throws -> [UUID: Int] {
-        let root = "/" + target.document
-        let meta = try await request(root + "?fields=sheets.properties")
-        guard let sheets = meta["sheets"] as? [[String: Any]],
-            sheets.contains(where: {
-                let p = $0["properties"] as? [String: Any]
-                return p?["sheetId"] as? Int == target.tab && p?["title"] as? String == "거래"
-            })
-        else { throw SyncFailure.format }
-        let data = try await request(root + "/values/거래!A:M?valueRenderOption=UNFORMATTED_VALUE")
-        let plan = try UploadPlan(ledger: ledger, matrix: data["values"] as? [[Any]] ?? [])
-        for start in stride(from: 0, to: plan.writes.count, by: 400) {
-            let writes: [[String: Any]] = plan.writes.dropFirst(start).prefix(400).map {
-                ["range": "거래!A\($0.line):M\($0.line)", "values": [$0.cells]]
+            if row.review == .ready,
+                let match = local[row.value]?.first(where: {
+                    Ledger.overlap(row, $0) || Ledger.possibleDuplicate(row, $0)
+                })
+            {
+                row.review = .duplicate
+                row.duplicateOf = match.id
+                row.proposal = Proposal()
             }
-            _ = try await request(
-                root + "/values:batchUpdate", body: ["valueInputOption": "RAW", "data": writes])
+            if row.kind == .expense { available[row.id] = row.value }
+            if let id = row.original, row.confirmed { available[id, default: 0] -= row.value }
+            known[row.id] = row
+            result.append(row)
         }
-        return plan.versions
+        additions = result
+        skipped = ignored
+    }
+    func apply(to book: inout Ledger) throws {
+        guard book.rows == before else { throw TransferError.changed }
+        book.rows.append(contentsOf: additions)
     }
 }

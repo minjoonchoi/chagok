@@ -51,7 +51,7 @@ let card = Notice(title: "봄식당", body: "카드 승인 12,500원 누적 842,
     _ = try box.ingest(Notice(title: "50,000원 송금 완료", body: "김민수에게 50,000원을 보냈습니다. 잔액 2,450,000원"))
     let x = try #require(box.inbox.first)
     #expect(x.amount == 50000 && x.merchant == "김민수" && x.review == .transfer)
-    #expect(!x.pending && Totals(box.rows).spend == 0)
+    #expect(!x.confirmed && Totals(box.rows).spend == 0)
     _ = try box.ingest(Notice(body: "봄식당 승인 1,200원 9,000원"))
     #expect(box.inbox.last?.amount == nil)
 }

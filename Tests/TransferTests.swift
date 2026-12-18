@@ -32,7 +32,7 @@ private func trained() throws -> Ledger {
     #expect(b.questions.count == 1 && b.inbox.count == 2)
     #expect(b.prefs.directory.accounts.count == 2)
     #expect(b.prefs.directory.accounts.values.allSatisfy { !$0.owned })
-    #expect(try UploadPlan(ledger: b, matrix: [UploadPlan.columns]).writes.isEmpty)
+    #expect(SheetArchive(b).rows.isEmpty)
     let pairing = try b.resolve(b.rows[0], b.rows[1], remember: true)
     #expect(b.prefs.directory.rules.count == 1)
     #expect(b.prefs.directory.accounts.values.allSatisfy { $0.owned })
@@ -40,14 +40,11 @@ private func trained() throws -> Ledger {
     let action = try b.confirm(b.questions.filter(\.selectable))
     #expect(b.list(noon, now: noon + 200).count == 1 && b.rows.count == 2)
     #expect(Totals(b.rows, include: true).spend == 0 && Totals(b.rows, include: true).income == 0)
-    let plan = try UploadPlan(ledger: b, matrix: [UploadPlan.columns])
-    #expect(plan.writes.count == 1)
-    #expect(plan.writes.first?.cells[7] as? Bool == true)
-    b.acknowledge(plan.versions)
+    let export = SheetArchive(b)
+    #expect(export.rows.count == 1 && export.rows.first?.excluded == true)
     try b.undo(action)
     #expect(b.inbox.count == 2 && b.rows[0].linked && pairing.after.count == 2)
-    let removal = try UploadPlan(ledger: b, matrix: [UploadPlan.columns, plan.writes[0].cells])
-    #expect(removal.writes.first?.cells[12] as? Bool == true)
+    #expect(SheetArchive(b).rows.isEmpty)
 }
 @Test func trainedAutoAndDisconnect() throws {
     var b = try trained()
@@ -115,7 +112,7 @@ private func trained() throws -> Ledger {
     _ = try b.resolve(b.rows[0], b.rows[3])
     _ = try b.confirm(b.questions.filter(\.selectable))
     #expect(b.inbox.allSatisfy { $0.review == .duplicate })
-    #expect(try UploadPlan(ledger: b, matrix: [UploadPlan.columns]).writes.count == 1)
+    #expect(SheetArchive(b).rows.count == 1)
 }
 @Test func tossAndIssuerDifferentMerchants() throws {
     let toss = Notice(title: "토스페이 봄식당 강남점", body: "결제 12,500원", source: "토스", time: noon + 45)
@@ -125,7 +122,7 @@ private func trained() throws -> Ledger {
         _ = try b.confirm(b.questions.filter(\.selectable))
         #expect(b.inbox.first?.duplicateOf == b.rows[0].id)
         #expect(Totals(b.rows).spend == 12500)
-        #expect(try UploadPlan(ledger: b, matrix: [UploadPlan.columns]).writes.count == 1)
+        #expect(SheetArchive(b).rows.count == 1)
         var another = b.rows[1]
         another.review = .ready
         another.duplicateOf = nil

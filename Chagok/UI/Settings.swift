@@ -27,7 +27,7 @@ struct SettingsView: View {
             NavigationLink {
                 GoogleView()
             } label: {
-                Label("Google 시트", systemImage: "tablecells")
+                Label("가져오기 · 내보내기", systemImage: "arrow.up.arrow.down")
             }
             NavigationLink {
                 BudgetView()
@@ -45,74 +45,175 @@ struct SettingsView: View {
 
 struct GoogleView: View {
     @Environment(Wallet.self) private var state
-    @State private var account: String?
-    @State private var saving = false
-    @State private var info: String?
-    private var dates: String {
-        let rows = state.book.rows.filter { $0.confirmed && !$0.shadow }.map(\.date)
-        guard let first = rows.min(), let last = rows.max() else { return "현재 전송할 내역이 없어요." }
-        return Seoul.text(first, "yyyy.MM.dd") + " – " + Seoul.text(last, "yyyy.MM.dd") + " · \(rows.count)건"
-    }
+    @State private var importing = false
+    @State private var input = ""
+    @State private var session: SheetTransfer?
+    @State private var preview: SheetImport?
+    @State private var resultURL: URL?
+    @State private var receipt: String?
+    @State private var problem: String?
+    @State private var busy = false
+    private var validLink: Bool { (try? SheetArchive.documentID(input)) != nil }
+
     var body: some View {
+        let archive = SheetArchive(state.book)
         Form {
-            if let dest = state.book.prefs.destination {
-                Section("전송 상태") {
-                    if let success = state.book.prefs.lastSync {
-                        LabeledContent("마지막 전송", value: Seoul.stamp(success))
-                    }
-                    Text("전송 대기 \(state.book.rows.filter(\.pending).count)건")
-                    if let issue = state.book.prefs.failure {
-                        Text(issue.rawValue).foregroundStyle(.secondary)
-                    }
-                    Button("지금 동기화") { work { await Sync.shared.run(force: true) } }
-                    if let link = URL(
-                        string: "https://docs.google.com/spreadsheets/d/" + dest.document
-                            + "/edit#gid=\(dest.tab)")
-                    {
-                        Link("거래 시트 열기", destination: link)
-                    }
-                }
+            Section {
+                Label("기기에 저장하는 장부", systemImage: "iphone")
+                Text("기록과 분석은 이 iPhone에서 처리해요. 직접 가져오거나 내보낼 때만 Google 시트에 연결해요.").font(.subheadline)
             }
-            Section(state.book.prefs.destination == nil ? "내 장부를 시트에도 저장하기" : "기존 계정 다시 연결") {
-                Text(dates)
-                Text("거래 일시, 유형, 금액, 사용처, 분류, 결제수단 별칭, 고정비·제외 여부와 동기화용 ID를 보내요. 메모와 확인 중인 거래는 기기에만 남아요.")
-                    .font(.subheadline)
-                if let account {
-                    LabeledContent("계정", value: account)
-                    Button(state.book.prefs.destination == nil ? "동의하고 전용 시트 만들기" : "이 계정으로 계속") {
-                        work {
-                            try await Sync.shared.connect()
-                            self.account = nil
+            Picker("작업", selection: $importing) {
+                Text("내보내기").tag(false)
+                Text("가져오기").tag(true)
+            }.pickerStyle(.segmented).onChange(of: importing) { reset() }
+            if let receipt {
+                Section("완료") {
+                    Text(receipt)
+                    if let resultURL { Link("새 시트 열기", destination: resultURL) }
+                    Button("다시 시작") { reset() }
+                }
+            } else {
+                if importing {
+                    Section {
+                        TextField("Google 시트 링크 또는 문서 ID", text: $input)
+                            .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .disabled(preview != nil)
+                        if !input.isEmpty && !validLink {
+                            Text(TransferError.invalidLink.localizedDescription).font(.footnote)
+                        }
+                    } header: {
+                        Text("차곡에서 내보낸 시트")
+                    } footer: {
+                        Text("내보낼 때 사용한 계정으로 ‘거래’ 탭을 읽어요. 같은 ID는 건너뛰고 기존 거래와 삭제 기록은 유지해요.")
+                    }
+                } else {
+                    Section("새 Google 시트에 저장") {
+                        summary(archive.rows)
+                        Text("거래 일시, 유형, 금액, 사용처, 분류, 결제수단 별칭, 고정비·통계 제외 여부, 거래·작성자·원거래 ID와 버전을 내보내요.").font(
+                            .footnote)
+                        Text("미확정 제안, 메모, 계좌 등록 정보, 설정은 포함되지 않아요. 내보낸 문서는 이후 장부를 수정해도 바뀌지 않아요.").font(
+                            .footnote)
+                        if archive.rows.count > SheetArchive.limit {
+                            Text(TransferError.limit.localizedDescription)
                         }
                     }
-                    Button("취소", role: .cancel) { self.account = nil }
-                } else {
-                    Button("Google 계정 선택") { work { account = try await Sync.shared.signIn() } }
                 }
-                if saving { ProgressView() }
-                if let info { Text(info).foregroundStyle(.secondary) }
-            } footer: {
-                Text(
-                    "거래는 앱에서 수정하세요. 시트는 열람용으로 사용하고 별도 탭에서 분석하세요. 앱을 오래 열지 않으면 전송이 늦어질 수 있어요. 시트에서 앱으로 복원하거나 수정 사항을 가져오지 않아요."
-                )
+                if let preview {
+                    Section("가져올 내역") {
+                        summary(preview.additions)
+                        LabeledContent("바로 기록", value: "\(preview.confirmedCount)건")
+                        LabeledContent("중복 등 확인 필요", value: "\(preview.reviewCount)건")
+                        LabeledContent("기존 ID 또는 삭제 표시", value: "\(preview.skipped)건")
+                        if !preview.additions.isEmpty {
+                            NavigationLink("거래별로 살펴보기") {
+                                List(preview.additions) { row in
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(row.display).font(.headline)
+                                        Text(
+                                            Seoul.text(row.date, "yyyy.M.d HH:mm") + " · " + row.kind.rawValue
+                                                + " " + row.value.won
+                                        ).monospacedDigit()
+                                        Text(row.confirmed ? row.category : "검토함에 추가").font(.caption)
+                                    }
+                                }.navigationTitle("가져올 거래")
+                            }
+                        }
+                    }
+                }
+                Section {
+                    if let session {
+                        LabeledContent("Google 계정", value: session.account)
+                        if let preview {
+                            if !preview.additions.isEmpty {
+                                Button("이 기기에 \(preview.additions.count)건 추가") {
+                                    work {
+                                        try await Store.shared.update { try preview.apply(to: &$0) }
+                                        await state.refresh()
+                                        finish(
+                                            "장부에 \(preview.confirmedCount)건, 검토함에 \(preview.reviewCount)건을 추가했어요."
+                                        )
+                                    }
+                                }.accessibilityIdentifier("applyImport")
+                            } else {
+                                Text("새로 추가할 거래가 없어요.")
+                            }
+                        } else if importing {
+                            Button("가져올 거래 미리보기") {
+                                work {
+                                    let data = try await session.read(input)
+                                    let book = try await Store.shared.read()
+                                    preview = try await Task.detached(priority: .userInitiated) {
+                                        try SheetImport(data, into: book)
+                                    }.value
+                                }
+                            }.disabled(!validLink)
+                        } else {
+                            Button("확정 거래 \(archive.rows.count)건 내보내기") {
+                                work {
+                                    let link = try await session.export(archive)
+                                    finish("새 시트에 \(archive.rows.count)건을 저장했어요.", url: link)
+                                }
+                            }.disabled(archive.rows.isEmpty || archive.rows.count > SheetArchive.limit)
+                        }
+                        Button("취소", role: .cancel) { reset() }
+                    } else {
+                        Button("Google 계정 선택") { work { session = try await SheetTransfer.authorize() } }
+                            .disabled(
+                                importing
+                                    ? !validLink
+                                    : archive.rows.isEmpty || archive.rows.count > SheetArchive.limit
+                            )
+                            .accessibilityIdentifier("transferSignIn")
+                    }
+                    if busy { ProgressView("처리 중") }
+                }
             }
-        }.disabled(saving).navigationTitle("Google 시트")
+        }.disabled(busy).navigationBarBackButtonHidden(busy)
+            .navigationTitle("가져오기 · 내보내기").navigationBarTitleDisplayMode(.inline)
+            .alert(
+                "작업을 마치지 못했어요",
+                isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })
+            ) {
+                Button("확인", role: .cancel) {}
+            } message: {
+                Text(problem ?? "")
+            }
+    }
+    @ViewBuilder private func summary(_ rows: [Entry]) -> some View {
+        LabeledContent("거래", value: "\(rows.count)건")
+        if let first = rows.map(\.date).min(), let last = rows.map(\.date).max() {
+            Text(Seoul.text(first, "yyyy.MM.dd") + " – " + Seoul.text(last, "yyyy.MM.dd")).font(.subheadline)
+        }
+    }
+    private func reset() {
+        session = nil
+        preview = nil
+        resultURL = nil
+        receipt = nil
+        problem = nil
+    }
+    private func finish(_ message: String, url: URL? = nil) {
+        reset()
+        receipt = message
+        resultURL = url
+        input = ""
     }
     private func work(_ operation: @escaping @MainActor () async throws -> Void) {
-        guard !saving else { return }
-        saving = true
-        info = nil
+        guard !busy else { return }
+        busy = true
         Task {
-            defer { saving = false }
-            do {
-                try await operation()
-                await state.refresh()
-            } catch let e as SyncFailure { info = e.rawValue } catch let e as LedgerError {
-                info = e.rawValue
-            } catch { info = "연결하지 못했어요. 계정 권한과 네트워크를 확인해 주세요." }
+            defer { busy = false }
+            do { try await operation() } catch is CancellationError { reset() } catch let failure
+                as TransferError
+            {
+                if failure == .changed { preview = nil }
+                if failure == .auth || failure == .access { session = nil }
+                problem = failure.localizedDescription
+            } catch { problem = "저장하지 못했어요. 기기 장부를 확인하고 다시 시도해 주세요." }
         }
     }
 }
+
 private struct BudgetView: View {
     @Environment(Wallet.self) private var state
     @Environment(\.dismiss) private var dismiss

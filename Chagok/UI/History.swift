@@ -25,18 +25,6 @@ struct HistoryView: View {
                             .font(.subheadline.weight(.medium)).foregroundStyle(theme.ink)
                     }.accessibilityIdentifier("reviewLink")
                 }
-                if let error = state.book.prefs.failure {
-                    NavigationLink {
-                        GoogleView()
-                    } label: {
-                        Label(
-                            error == .offline
-                                ? "이 기기에 저장됨 · 전송 대기 \(state.book.rows.filter(\.pending).count)건"
-                                : error.rawValue,
-                            systemImage: "arrow.triangle.2.circlepath"
-                        ).font(.subheadline)
-                    }
-                }
                 if state.filter.active || searching {
                     HStack {
                         let sum = Totals(displayed, include: state.filter.excluded == true)

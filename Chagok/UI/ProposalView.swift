@@ -59,7 +59,7 @@ struct InboxView: View {
                             }
                             ForEach(failures, id: \.self) { Text($0).font(.footnote) }
                         } footer: {
-                            Text("확정한 거래만 장부와 시트에 반영돼요. 나머지는 거래 제안에 남아요.")
+                            Text("확정한 거래만 이 기기의 장부에 반영돼요. 나머지는 거래 제안에 남아요.")
                         }
                         if !check.isEmpty {
                             Section("확인이 필요한 거래") {
@@ -237,7 +237,6 @@ struct InboxView: View {
                 {
                     dismiss()
                 }
-                Task { await Sync.shared.run() }
             } catch {
                 if case CaptureError.changed = error {
                     let identifiers = Set(rows.map(\.id))
@@ -549,7 +548,6 @@ private struct SwipeProposal: View {
                 state.toast = Feedback(
                     message: label, undo: action,
                     jump: d == .confirm && Seoul.month(snapshot.date) != state.month ? snapshot.date : nil)
-                Task { await Sync.shared.run() }
             } catch {
                 if case CaptureError.changed = error {
                     try? await Store.shared.update { try $0.recheck([snapshot.id]) }

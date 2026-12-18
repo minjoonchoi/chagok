@@ -105,7 +105,7 @@ struct ShortcutReceipt: Codable, Equatable, Sendable {
                 ? "동작을 펼쳐 제목에 ‘알림 → 제목’을 연결하세요. 이번 거래는 거래 제안에서 보완할 수 있어요." : "거래 제안에서 사용처만 채워 주세요."
         case .amount: return "거래 제안에서 실제 원화 금액을 선택하거나 입력하세요."
         case .recorded: return "거래 제안에서 검토하고 확정하면 장부에 반영돼요."
-        case .review: return "확인 전까지 합계와 Google 시트에서 제외돼요."
+        case .review: return "확인 전까지 합계에서 제외돼요."
         case .duplicate: return "중복으로 합산하지 않았어요. 실제로 두 번 결제했다면 거래 제안을 살펴보세요."
         }
     }
