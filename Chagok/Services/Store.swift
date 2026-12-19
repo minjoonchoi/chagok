@@ -2,6 +2,14 @@ import Foundation
 import SwiftData
 
 @Model final class LocalRecord {
+    #Index<LocalRecord>([\.lookupTime], [\.lookupEvent])
+    // Defaults keep pre-index rows visible until their first full read.
+    var lookupTime: Double = 0
+    var lookupEvent: String = ""
+    func index(_ row: Entry) {
+        lookupTime = row.date.timeIntervalSince1970
+        lookupEvent = row.eventKey ?? ""
+    }
     @Attribute(.unique) var key: String
     var payload: Data
     init(_ key: String, _ payload: Data) {
@@ -49,6 +57,7 @@ actor Store {
             } else {
                 let row = try decoder.decode(Entry.self, from: record.payload)
                 guard row.id.uuidString == record.key else { throw LedgerError.storage }
+                if record.lookupTime == 0 { record.index(row) }
                 state.rows.append(row)
             }
         }
@@ -62,6 +71,7 @@ actor Store {
         } else if !records.contains(where: { $0.key == "settings" }) {
             throw LedgerError.storage
         }
+        if context.hasChanges { try context.save() }
         cached = state
         return state
     }
@@ -70,21 +80,68 @@ actor Store {
         let context = ModelContext(try open())
         context.autosaveEnabled = false
         let encoder = JSONEncoder()
-        func save(_ key: String, _ data: Data) throws {
+        func save(_ key: String, _ data: Data, row: Entry? = nil) throws {
             let find = FetchDescriptor<LocalRecord>(
                 predicate: #Predicate<LocalRecord> { record in record.key == key })
-            if let value = try context.fetch(find).first {
+            let value: LocalRecord
+            if let existing = try context.fetch(find).first {
+                value = existing
                 value.payload = data
             } else {
-                context.insert(LocalRecord(key, data))
+                value = LocalRecord(key, data)
+                context.insert(value)
             }
+            if let row { value.index(row) }
         }
         if next.prefs != previous?.prefs { try save("settings", encoder.encode(next.prefs)) }
         for (index, row) in next.rows.enumerated() {
             if let previous, previous.rows.indices.contains(index), previous.rows[index] == row { continue }
-            try save(row.id.uuidString, encoder.encode(row))
+            try save(row.id.uuidString, encoder.encode(row), row: row)
         }
         try context.save()
+    }
+
+    // A background launch normally has no cached wallet. Never publish a partial
+    // ledger to read() or update(). There is no suspension between fetch and save.
+    func receive(_ notice: Notice, now: Date = Date()) throws -> String {
+        if cached != nil {
+            return try update { try $0.receive(notice, now: now) }
+        }
+        let context = ModelContext(try open())
+        context.autosaveEnabled = false
+        let settings = FetchDescriptor<LocalRecord>(predicate: #Predicate { $0.key == "settings" })
+        guard let record = try context.fetch(settings).first else {
+            // Initialize an empty store, or fail closed if its settings are missing.
+            return try update { try $0.receive(notice, now: now) }
+        }
+        let decoder = JSONDecoder()
+        let prefs = try decoder.decode(Preferences.self, from: record.payload)
+        let input = ShortcutDelivery(notice, prefs: prefs, now: now)
+        var snapshot = Ledger(prefs: prefs)
+        switch input.scope(in: prefs) {
+        case .all:
+            return try update { try $0.receive(input) }
+        case .settingsOnly: break
+        case .window(let interval):
+            let start = interval.start.timeIntervalSince1970
+            let end = interval.end.timeIntervalSince1970
+            let event = input.row?.eventKey ?? ""
+            let candidates = FetchDescriptor<LocalRecord>(
+                predicate: #Predicate { stored in
+                    stored.lookupTime == 0 || (stored.lookupTime >= start && stored.lookupTime <= end)
+                        || (stored.lookupEvent != "" && stored.lookupEvent == event)
+                })
+            for stored in try context.fetch(candidates) where stored.key != "settings" {
+                let row = try decoder.decode(Entry.self, from: stored.payload)
+                guard row.id.uuidString == stored.key else { throw LedgerError.storage }
+                snapshot.rows.append(row)
+            }
+        }
+        var next = snapshot
+        let result = try next.receive(input)
+        try persist(next, previous: snapshot)
+        NotificationCenter.default.post(name: .ledgerChanged, object: nil)
+        return result
     }
 
     @discardableResult
@@ -99,8 +156,9 @@ actor Store {
         }
         return result
     }
+    func discardCache() { cached = nil }
     func reload() throws -> Ledger {
-        cached = nil
+        discardCache()
         return try read()
     }
 }

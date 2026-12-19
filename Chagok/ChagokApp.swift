@@ -158,6 +158,7 @@ struct RootView: View {
             Text(state.problem ?? "")
         }
         .task(id: phase) {
+            if phase == .background { await Store.shared.discardCache() }
             guard phase == .active else { return }
             await state.refresh()
             while !Task.isCancelled {
@@ -166,6 +167,7 @@ struct RootView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .ledgerChanged).receive(on: RunLoop.main)) { _ in
+            guard phase == .active else { return }
             Task { await state.refresh() }
         }
     }

@@ -13,6 +13,7 @@ struct SetupView: View {
     @State private var warning: String?
     @State private var adjusting = false
     @State private var showManual = false
+    @State private var alternate = false
     private var source: ShortcutSource { ShortcutSource(rawValue: selection) ?? .toss }
     private var attempts: [String: SetupAttempt] {
         (try? JSONDecoder().decode([String: SetupAttempt].self, from: stored)) ?? [:]
@@ -45,45 +46,44 @@ struct SetupView: View {
             if progress.hasAttempt && !adjusting {
                 followUp
             } else {
-                if let link {
+                if let link, !alternate && !adjusting {
                     Section {
                         Button("준비된 단축어 추가", systemImage: "square.and.arrow.down") {
                             start(.template, url: link)
                         }.buttonStyle(.borderedProminent).controlSize(.large)
-                        Text("가져오기 화면에서 선택한 앱과 동작을 확인하고 자동화를 켜세요.").font(.footnote)
-                    }
-                }
-                if source.isNamed {
-                    Picker("연결 방법", selection: $manual) {
-                        Text("설명 붙여넣기").tag(false)
-                        Text("직접 연결").tag(true)
-                    }.pickerStyle(.segmented)
-                }
-                if !manual, let text = source.instruction {
-                    Section {
-                        Label("설명 한 번 붙여넣기", systemImage: "doc.on.clipboard").font(.headline)
-                        Text(
-                            "새 단축어의 설명 칸에 붙여넣으세요. 생성 결과에서 \(selection) 알림과 ‘금융 알림 기록’ 동작 하나만 있는지 보고 자동화를 켜세요."
-                        )
-                        Button("설명 복사하고 단축어 열기", systemImage: "arrow.up.forward.app") {
-                            start(.description, url: ShortcutSource.create, copy: text)
-                        }.accessibilityIdentifier("copySetup").buttonStyle(.borderedProminent).controlSize(
-                            .large)
-                        DisclosureGroup("복사할 설명 보기") {
-                            Text(text).font(.subheadline).textSelection(.enabled)
-                        }
-                    } footer: {
-                        Text(
-                            "Apple Intelligence의 설명 생성 기능이 필요해요. 설명 칸이 없으면 ‘직접 연결’을 선택하세요. 복사한 설명은 이 기기에서 10분 후 만료돼요."
-                        )
+                        Text("가져온 단축어의 앱을 \(selection)로 선택하고 자동화를 켜세요. 본문과 제목은 미리 연결해 두었어요.").font(.footnote)
+                        Button("다른 방법으로 연결") { alternate = true }
                     }
                 } else {
-                    Section {
-                        steps
-                        Button("동작 이름 복사하고 단축어 열기", systemImage: "square.on.square") {
-                            start(.manual, url: ShortcutSource.create, copy: ShortcutSource.action)
-                        }.accessibilityIdentifier("manualSetup").buttonStyle(.borderedProminent).controlSize(
-                            .large)
+                    if source.isNamed {
+                        Picker("연결 방법", selection: $manual) {
+                            Text("설명 붙여넣기").tag(false)
+                            Text("직접 연결").tag(true)
+                        }.pickerStyle(.segmented)
+                    }
+                    if !manual, let text = source.instruction {
+                        Section {
+                            Text("새 단축어의 설명에 붙여넣고 ‘\(selection)’ 알림과 ‘금융 알림 기록’ 동작 하나만 있는지 확인하세요.")
+                            Button("설명 복사하고 단축어 열기", systemImage: "arrow.up.forward.app") {
+                                start(.description, url: ShortcutSource.create, copy: text)
+                            }.accessibilityIdentifier("copySetup").buttonStyle(.borderedProminent)
+                                .controlSize(.large)
+                            DisclosureGroup("복사할 설명 보기") {
+                                Text(text).font(.subheadline).textSelection(.enabled)
+                            }
+                        } footer: {
+                            Text(
+                                "Apple Intelligence의 설명 생성 기능이 필요해요. 설명 칸이 없으면 ‘직접 연결’을 선택하세요. 복사한 설명은 이 기기에서 10분 후 만료돼요."
+                            )
+                        }
+                    } else {
+                        Section {
+                            Button("동작 이름 복사하고 단축어 열기", systemImage: "square.on.square") {
+                                start(.manual, url: ShortcutSource.create, copy: ShortcutSource.action)
+                            }.accessibilityIdentifier("manualSetup").buttonStyle(.borderedProminent)
+                                .controlSize(.large)
+                            steps
+                        }
                     }
                 }
                 if adjusting {
@@ -91,13 +91,20 @@ struct SetupView: View {
                 }
             }
             if let warning { Section { Text(warning).foregroundStyle(.secondary) } }
-            Section("이 기기에서 확인한 내용") {
-                if let date = state.book.prefs.lastInput {
-                    Text("마지막 입력 " + Seoul.stamp(date))
-                    Text(state.book.prefs.status).foregroundStyle(.secondary)
-                } else {
-                    Text("아직 수신한 내용이 없어요.")
-                }
+            if let receipt = progress.match {
+                ShortcutActivityView(receipt: receipt, source: selection, now: state.clock)
+            } else if let receipt = progress.unidentified {
+                ShortcutActivityView(receipt: receipt, source: "출처 미확인 전체", now: state.clock)
+            }
+            Section {
+                DisclosureGroup("자동화와 잠금 중 실행 확인") {
+                    automationChecks
+                }.accessibilityIdentifier("automationChecks")
+                NavigationLink {
+                    CaptureView()
+                } label: {
+                    Label("빠진 거래를 캡처로 보완하기", systemImage: "photo.on.rectangle")
+                }.accessibilityIdentifier("recoverByCapture")
                 Button("가상 결제로 분석해 보기") {
                     demo = Parser.parse(
                         Notice(title: "봄식당", body: "카드 승인 12,500원 누적 842,000원"), prefs: state.book.prefs,
@@ -105,7 +112,7 @@ struct SetupView: View {
                 }.accessibilityIdentifier("demoSetup")
                 if let demo { Text("예시 · " + demo.display + " · " + demo.value.won + " · " + demo.category) }
             } footer: {
-                Text("예시는 장부에 저장하지 않아요. 자동화가 실제로 켜졌는지는 단축어 앱에서 확인하세요.")
+                Text("차곡을 열어 둘 필요는 없어요. 놓친 알림은 소급해서 가져올 수 없어요. 예시는 저장하지 않아요.")
             }
         }
         .navigationTitle("자동 기록 설정").navigationBarTitleDisplayMode(.inline)
@@ -113,27 +120,44 @@ struct SetupView: View {
             adjusting = false
             warning = nil
             showManual = false
+            alternate = false
+            demo = nil
         }
     }
 
     @ViewBuilder private var steps: some View {
         Text(
             source == .sms
-                ? "1. ‘메시지를 받을 때’에 금융사 발신자를 지정하세요."
-                : "1. ‘알림을 받을 때’에서 \(source.isNamed ? selection : "금융 앱 한 곳")만 선택하세요.")
-        Text("2. 동작 검색에 ‘금융 알림 기록’을 붙여넣고 선택하세요.")
-        Text("3. 본문 칸에서 ‘\(source.mapping)’을 고르고 자동화를 켜세요. ‘단축어 입력’이 보이면 지우세요.")
-        if source != .sms {
-            Text("사용처나 금액이 제목에 있으면 동작을 펼쳐 ‘제목’에 ‘알림 → 제목’도 연결하세요. 부제·출처·시각은 선택 사항이에요.").font(.footnote)
-                .foregroundStyle(.secondary)
-        }
+                ? "1. ‘메시지를 받을 때’에서 금융사 발신자만 지정하세요."
+                : "1. ‘알림을 받을 때’에서 \(source.isNamed ? selection : "금융 앱 한 곳")만 선택하세요. 문구 필터는 비워 두세요.")
+        Text("2. 동작 검색에 복사한 ‘금융 알림 기록’을 붙여넣고 추가하세요.")
+        Text("3. 본문 칸에서 ‘단축어 입력’을 지우고 변수 선택 → \(source.mapping)을 고르세요.")
+        DisclosureGroup("입력칸별 연결값") {
+            ForEach(source.fields, id: \.name) { field in
+                LabeledContent(field.name, value: field.value)
+            }
+            Text(
+                source == .sms
+                    ? "출처는 ‘거래 문자’라고 입력하세요. 다른 칸은 비워 두세요."
+                    : "출처에는 앱 이름을 직접 쓰세요. 부제와 날짜가 없으면 비워 두세요. ‘매번 묻기’는 사용하지 마세요."
+            )
+            .font(.footnote)
+        }.accessibilityIdentifier("shortcutMapping")
+    }
+
+    @ViewBuilder private var automationChecks: some View {
+        Text("트리거를 펼쳐 자동화를 켜고 ‘실행 전 확인’이 보이면 끄세요. 실행 알림은 선택 사항이에요.")
+        Text("잠금 중에도 실행하려면 단축어 편집 → ⓘ → 개인정보 보호에서 ‘잠겨 있을 때 실행 허용’을 확인하세요.")
+        Text("첫 알림은 잠금 해제 상태에서 확인하고 다음은 화면을 잠근 채 받아 보세요. 권한 요청이 나오면 대상 앱과 동작을 확인하세요.")
+        Text("잠금 중에는 내용이 전달되지 않을 수 있어요. 미리보기 보안은 그대로 두세요. 강제 종료했다면 차곡을 다시 열고, 재시동했다면 먼저 잠금을 풀어 주세요.")
     }
 
     @ViewBuilder private var followUp: some View {
         Section {
             Label(
                 progress.title,
-                systemImage: progress.latest?.outcome == .recorded ? "checkmark.circle" : "clock"
+                systemImage: progress.latest == nil
+                    ? "clock" : (progress.latest?.outcome == .recorded ? "checkmark.circle" : "info.circle")
             )
             .font(.headline).accessibilityIdentifier("setupStatus")
             if let receipt = progress.latest {
@@ -144,32 +168,20 @@ struct SetupView: View {
                 .font(.subheadline).foregroundStyle(.secondary)
                 if progress.unidentified != nil { Text("출처가 없어 어느 앱의 자동화인지는 확인할 수 없어요.").font(.footnote) }
                 Text(receipt.detail(for: source))
-                if let date = receipt.lastRecorded, date < receipt.time,
-                    date >= (progress.attempt?.started ?? .distantPast)
-                {
-                    Text("최근 제안 " + Seoul.stamp(date)).font(.footnote)
-                }
                 if !state.book.inbox.isEmpty { NavigationLink("거래 제안 보기") { InboxView() } }
             } else {
-                Text("선택한 앱만 대상으로 설정됐는지 확인하고 자동화를 켜세요. 다음 알림이 오면 이 화면이 갱신돼요. 편집기의 실행 버튼으로는 실제 알림을 받을 수 없어요.")
+                Text("자동화를 켜고 실행 전 확인을 끈 뒤 실제 거래 알림을 받아 보세요. 편집기의 실행 버튼으로는 알림 내용이 전달되지 않아요.")
             }
-            if let attempt = progress.attempt, attempt.method == .description {
-                Button("만든 단축어 편집하기") { open(attempt.editURL(for: source)) }
-                if let instruction = source.instruction {
-                    Button("설명 다시 복사") {
-                        copy(instruction)
-                        warning = "설명을 복사했어요. 기존 단축어 편집기에 붙여넣으세요."
-                    }
-                }
+            if progress.latest == nil {
+                shortcutControls
             }
-            Button("단축어 앱으로 돌아가기") { open(ShortcutSource.resume) }
             DisclosureGroup("설명이 없거나 자동 기록이 안 돼요", isExpanded: $showManual) {
+                if progress.latest != nil { shortcutControls }
                 steps
                 Button("동작 이름 복사") {
                     copy(ShortcutSource.action)
                     warning = "금융 알림 기록을 복사했어요."
                 }
-                Text("자동화의 앱 선택과 실행 전 확인 옵션을 점검하세요. 잠금 화면 보안 설정을 바꿀 필요는 없어요.").font(.footnote)
             }
             Button("연결 방법 다시 선택") {
                 adjusting = true
@@ -179,6 +191,19 @@ struct SetupView: View {
             Text("기존 자동화가 있다면 새로 만들지 말고 수정하세요. 자동화는 단축어 앱에서 끄거나 지울 수 있어요.")
         }
     }
+    @ViewBuilder private var shortcutControls: some View {
+        if let attempt = progress.attempt, attempt.method == .description {
+            Button("만든 단축어 편집하기") { open(attempt.editURL(for: source)) }
+            if let instruction = source.instruction {
+                Button("설명 다시 복사") {
+                    copy(instruction)
+                    warning = "설명을 복사했어요. 기존 단축어 편집기에 붙여넣으세요."
+                }
+            }
+        }
+        Button("단축어 앱으로 돌아가기") { open(ShortcutSource.resume) }
+    }
+
     private func copy(_ value: String) {
         UIPasteboard.general.setItems(
             [[UTType.utf8PlainText.identifier: value]],
@@ -211,5 +236,44 @@ struct SetupView: View {
     }
     private func open(_ url: URL) {
         openURL(url) { ok in if !ok { warning = "단축어 앱의 보관함에서 기존 단축어를 열어 주세요." } }
+    }
+}
+
+private struct ShortcutActivityView: View {
+    let receipt: ShortcutReceipt
+    let source: String
+    let now: Date
+
+    var body: some View {
+        let events = receipt.recent(at: now)
+        Section {
+            LabeledContent("마지막 실행", value: Seoul.stamp(receipt.time, now: now))
+            stamp("내용 수신", receipt.lastInput)
+            stamp("제안 저장", receipt.lastRecorded)
+            stamp("중복 감지", receipt.lastDuplicate)
+            if receipt.activity != nil {
+                DisclosureGroup("최근 24시간 · 제안 \(events.filter(\.stored).count)건 저장") {
+                    LabeledContent("마지막 본문", value: receipt.bodyPresent ? "전달됨" : "비어 있음")
+                    if source != ShortcutSource.sms.rawValue {
+                        LabeledContent("마지막 제목", value: receipt.titlePresent ? "전달됨" : "비어 있음")
+                    }
+                    LabeledContent("실행", value: "\(events.count)건")
+                    LabeledContent("중복 의심 제안", value: "\(events.filter { $0.outcome == .duplicate }.count)건")
+                    LabeledContent(
+                        "같은 알림 다시 수신", value: "\(events.filter { $0.outcome == .repeated }.count)건")
+                    LabeledContent("내용 없음", value: "\(events.filter { $0.outcome == .empty }.count)건")
+                    LabeledContent("거래 미인식·제외", value: "\(events.filter { $0.outcome == .ignored }.count)건")
+                    Text("중복 의심도 저장 건수에 포함돼요. 같은 승인 정보의 재수신, 광고와 인증 등은 새 제안으로 세지 않아요.").font(.footnote)
+                }.accessibilityIdentifier("shortcutDayStats")
+            }
+        } header: {
+            Text("\(source) · 이 기기에서 확인한 기록")
+        } footer: {
+            Text("단축어에서 전달받아 저장한 결과만 표시해요. 차곡이 받지 못한 알림 수는 알 수 없어요.")
+        }
+    }
+
+    private func stamp(_ label: String, _ date: Date?) -> some View {
+        LabeledContent(label, value: date.map { Seoul.stamp($0, now: now) } ?? "기록 없음")
     }
 }

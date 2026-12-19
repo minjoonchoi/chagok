@@ -229,6 +229,25 @@ import XCTest
         app.buttons["연결 방법 다시 선택"].tap()
         XCTAssertTrue(app.buttons["manualSetup"].waitForExistence(timeout: 5))
         capture("13-manual")
+        let mapping = app.descendants(matching: .any)["shortcutMapping"].firstMatch
+        for _ in 0..<3 where !mapping.isHittable { app.swipeUp() }
+        mapping.tap()
+        XCTAssertTrue(app.staticTexts["알림 → 제목"].waitForExistence(timeout: 5)
+            || app.staticTexts.containing(NSPredicate(format: "label CONTAINS '알림 → 제목'")).count > 0)
+    }
+    func testShortcutActivityAndCaptureRecovery() {
+        let app = launch(["-fixtures", "-proposals", "-haru.setup.source", "거래 문자"])
+        app.buttons["설정"].tap()
+        app.descendants(matching: .any)["자동 기록"].firstMatch.tap()
+        let stats = app.descendants(matching: .any)["shortcutDayStats"].firstMatch
+        for _ in 0..<3 where !stats.isHittable { app.swipeUp() }
+        XCTAssertTrue(stats.label.contains("제안 1건 저장"))
+        stats.tap()
+        capture("23-shortcut-activity")
+        let recover = app.descendants(matching: .any)["recoverByCapture"].firstMatch
+        for _ in 0..<3 where !recover.isHittable { app.swipeUp() }
+        recover.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["choosePhotos"].waitForExistence(timeout: 6))
     }
     func testCaptureReviewAndCommit() {
         let app = launch(["-demoCapture"])

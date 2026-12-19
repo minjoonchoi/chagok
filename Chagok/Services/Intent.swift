@@ -5,7 +5,8 @@ import Foundation
 struct RecordFinanceIntent: AppIntent {
     static var title: LocalizedStringResource = "금융 알림 기록"
     static var description = IntentDescription("선택한 금융 알림을 이 기기에 거래 제안으로 보관합니다.")
-    static var openAppWhenRun: Bool = false
+    static var supportedModes: IntentModes { .background }
+    static var authenticationPolicy: IntentAuthenticationPolicy { .alwaysAllowed }
     @Parameter(title: "제목") var heading: String?
     @Parameter(title: "부제") var subtitle: String?
     @Parameter(title: "본문") var message: String?
@@ -35,7 +36,7 @@ struct RecordFinanceIntent: AppIntent {
         }
         let input = notice
         do {
-            let outcome = try await Store.shared.update { try $0.receive(input) }
+            let outcome = try await Store.shared.receive(input)
             return .result(value: outcome)
         } catch {
             throw LedgerError.storage

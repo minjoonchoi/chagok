@@ -30,8 +30,11 @@ extension Ledger {
         return (item(id)?.value ?? 0) - used
     }
     mutating func ingest(_ notice: Notice, now: Date = Date()) throws -> String {
+        try ingestParsed(Parser.parse(notice, prefs: prefs, now: now), now: now)
+    }
+    mutating func ingestParsed(_ parsed: Entry?, now: Date) throws -> String {
         prefs.lastInput = now
-        guard var row = Parser.parse(notice, prefs: prefs, now: now) else {
+        guard var row = parsed else {
             prefs.status = "거래 정보 없음"
             return prefs.status
         }

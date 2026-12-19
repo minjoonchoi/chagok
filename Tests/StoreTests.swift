@@ -18,20 +18,64 @@
 
     @Test func simultaneousIntentWrites() async throws {
         let store = Store(memory: true)
+        _ = try await store.read()
+        await store.discardCache()
         let input = card
         try await withThrowingTaskGroup(of: Void.self) { group in
             for _ in 0..<6 {
-                group.addTask { _ = try await store.update { try $0.ingest(input) } }
+                group.addTask { _ = try await store.receive(input) }
             }
             try await group.waitForAll()
         }
         let book = try await store.reload()
         #expect(book.rows.count == 6)
+        #expect(book.prefs.receipts?["unattributed"]?.activity?.filter(\.stored).count == 6)
         #expect(book.inbox.count == 6)
         #expect(Totals(book.rows).spend == 0)
         _ = try await store.update { try $0.confirm(book.questions.filter(\.selectable)) }
         let committed = try await store.reload()
         #expect(Totals(committed.rows).spend == 12500 && committed.inbox.count == 5)
+    }
+
+    @Test func coldIntentKeepsHistoryAndFindsMovedEvent() async throws {
+        let store = Store(memory: true)
+        var notice = card
+        notice.source = "토스"
+        notice.eventKey = "synthetic"
+        _ = try await store.receive(notice, now: noon)
+        let changed = try await store.update { ledger -> Entry in
+            var entry = ledger.rows[0]
+            entry.date = noon - 86400 * 10
+            try ledger.put(entry)
+            return entry
+        }
+        await store.discardCache()
+        _ = try await store.receive(notice, now: noon + 1)
+        _ = try await store.receive(Notice(source: "토스"), now: noon + 2)
+        _ = try await store.receive(card, now: noon + 3)
+        let book = try await store.read()
+        #expect(book.rows.count == 2 && book.item(changed.id)?.date == changed.date)
+        #expect(book.prefs.receipts?["토스"]?.lastRecorded == noon)
+        #expect(book.prefs.receipts?["토스"]?.lastDuplicate == noon + 1)
+        #expect(book.prefs.receipts?["토스"]?.outcome == .empty)
+    }
+
+    @Test func coldReceiptPreservesRefundAndMidnightDuplicate() async throws {
+        let store = Store(memory: true)
+        let midnight = day("2026-12-17T00:00:00")
+        let original = sample(date: midnight - 180)
+        try await store.update { try $0.put(original) }
+        await store.discardCache()
+        var payment = card
+        payment.time = midnight
+        _ = try await store.receive(payment, now: midnight)
+        let refund = Notice(title: "봄식당", body: "부분 취소 2,500원", time: noon + 86400)
+        _ = try await store.receive(refund, now: noon + 86400)
+        let book = try await store.reload()
+        #expect(book.inbox.count == 2)
+        #expect(book.inbox.contains { $0.duplicateOf == original.id })
+        #expect(book.inbox.contains { $0.original == original.id })
+        #expect(Totals(book.rows).spend == 12500)
     }
 
     @Test func atomicFailureAndReload() async throws {

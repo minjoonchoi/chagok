@@ -216,3 +216,12 @@ private func trained() throws -> Ledger {
     _ = try b.pickKind(.income, for: b.rows[1])
     #expect(b.questions.count == 2 && b.questions.allSatisfy(\.selectable))
 }
+
+@Test func deliveryExpandsOnlyForLearnedPairing() throws {
+    let ledger = try trained()
+    let transfer = ShortcutDelivery(bank(false, 600), prefs: ledger.prefs, now: noon)
+    #expect(transfer.scope(in: ledger.prefs) == .all)
+    #expect(transfer.scope(in: Preferences()) != .all)
+    let purchase = ShortcutDelivery(card, prefs: ledger.prefs, now: noon)
+    #expect(purchase.scope(in: ledger.prefs) != .all)
+}

@@ -73,3 +73,112 @@ import Testing
     #expect(priorLink?.queryItems?.first?.value == "하루 토스 기록")
     #expect(current.editURL(for: .toss) == ShortcutSource.toss.edit)
 }
+
+@Test func sourceSpecificSetupExplainsAutomaticInput() {
+    for source in ShortcutSource.allCases where source.isNamed {
+        let fields = Dictionary(uniqueKeysWithValues: source.fields)
+        #expect(fields["출처"] == source.rawValue)
+        #expect(fields["본문"] == "알림 → 본문" && fields["제목"] == "알림 → 제목")
+        #expect(source.instruction?.contains("실행 전 확인") == true)
+        #expect(source.instruction?.contains("제공될 때만") == true)
+    }
+    #expect(ShortcutSource.sms.fields.map(\.value) == ["메시지 → 콘텐츠", "거래 문자"])
+}
+
+@Test func savedReviewRepeatedAndEmptyAreDistinct() throws {
+    var ledger = Ledger()
+    var first = card
+    first.source = "토스"
+    first.eventKey = "test-key"
+    _ = try ledger.receive(first, now: noon)
+    _ = try ledger.receive(first, now: noon + 1)
+    #expect(ledger.prefs.receipts?["토스"]?.lastRecorded == noon)
+    #expect(ledger.prefs.receipts?["토스"]?.lastDuplicate == noon + 1)
+    first.eventKey = nil
+    _ = try ledger.receive(first, now: noon + 2)
+    _ = try ledger.receive(Notice(body: "김민수 송금 50,000원", source: "토스"), now: noon + 3)
+    _ = try ledger.receive(Notice(body: "인증번호 982301", source: "토스"), now: noon + 4)
+    _ = try ledger.receive(Notice(source: "토스"), now: noon + 5)
+    let receipt = try #require(ledger.prefs.receipts?["토스"])
+    #expect(receipt.lastRecorded == noon + 3 && receipt.lastInput == noon + 4)
+    #expect(receipt.lastDuplicate == noon + 2 && receipt.time == noon + 5)
+    let log = receipt.recent(at: noon + 5)
+    #expect(log.map(\.outcome) == [.recorded, .repeated, .duplicate, .review, .ignored, .empty])
+    #expect(log.filter(\.stored).count == ledger.rows.count && ledger.inbox.count == 3)
+    #expect(ledger.list(noon).isEmpty && SheetArchive(ledger).rows.isEmpty)
+    let json = String(decoding: try JSONEncoder().encode(receipt), as: UTF8.self)
+    for privateValue in ["김민수", "봄식당", "test-key", "982301", "12,500"] {
+        #expect(!json.contains(privateValue))
+    }
+}
+
+@Test func activityExpiresAndStaysPerSource() throws {
+    var ledger = Ledger()
+    _ = try ledger.receive(Notice(body: "카드 승인 12,500원", source: "토스"), now: noon)
+    _ = try ledger.receive(Notice(body: "카드 승인 8,500원", source: "거래 문자"), now: noon + 1)
+    _ = try ledger.receive(Notice(body: "승인 8,500원 5,200원", source: "토스"), now: noon + 2)
+    _ = try ledger.receive(Notice(source: "단축어"), now: noon + 3)
+    let tracker = SetupProgress(
+        source: .toss, attempt: SetupAttempt(method: .manual, started: noon - 1), prefs: ledger.prefs)
+    let receipt = try #require(tracker.latest)
+    #expect(receipt.outcome == .amount && receipt.lastRecorded == noon + 2)
+    #expect(receipt.recent(at: noon + 86399).map(\.outcome) == [.needsTitle, .amount])
+    #expect(receipt.recent(at: noon + 86400).count == 1)
+    #expect(receipt.recent(at: noon + 86402).isEmpty)
+    #expect(ledger.prefs.receipts?["거래 문자"]?.lastRecorded == noon + 1)
+    _ = try ledger.receive(Notice(source: "토스"), now: noon + 86403)
+    #expect(ledger.prefs.receipts?["토스"]?.activity?.count == 1)
+}
+
+@Test func oldReceiptsDecodeWithoutInventingCounts() throws {
+    let json = #"{"time":0,"outcome":"recorded","bodyPresent":true,"titlePresent":true,"lastRecorded":0}"#
+    let old = try JSONDecoder().decode(ShortcutReceipt.self, from: Data(json.utf8))
+    #expect(old.lastRecorded == old.time && old.activity == nil && old.lastDuplicate == nil)
+    var ledger = Ledger()
+    ledger.prefs.receipts = ["토스": old]
+    _ = try ledger.receive(Notice(source: "토스"), now: noon)
+    #expect(ledger.prefs.receipts?["토스"]?.lastRecorded == old.time)
+}
+
+@Test func deliveryScopePreservesMidnightAndDateOnlyMatches() throws {
+    let midnight = day("2026-12-17T00:00:00")
+    for time in [midnight, noon, midnight + 86399] {
+        var payment = card
+        payment.time = time
+        let delivery = ShortcutDelivery(payment, prefs: Preferences(), now: noon)
+        guard case .window(let interval) = delivery.scope(in: Preferences()) else {
+            Issue.record("Missing bounded search")
+            return
+        }
+        #expect(interval.start <= time - 180 && interval.end >= time + 180)
+        #expect(interval.start <= midnight && interval.end >= midnight + 86399)
+        #expect(interval.duration <= 86580)
+        var capture = sample(date: midnight)
+        capture.estimated = true
+        capture.source = "은행 캡처"
+        let unrelated = (1...5000).map { sample(date: midnight - Double($0 * 86400)) }
+        let history = Ledger(rows: unrelated + [capture])
+        var full = history
+        var window = Ledger(rows: history.rows.filter { interval.contains($0.date) }, prefs: history.prefs)
+        #expect(window.rows.count == 1)
+        _ = try full.receive(delivery)
+        _ = try window.receive(delivery)
+        #expect(full.rows.last == window.rows.last && full.prefs == window.prefs)
+        #expect(window.rows.last?.duplicateOf == capture.id)
+    }
+}
+
+@Test func deliveryAvoidsRowsForNoiseAndPreservesRefundHistory() throws {
+    let prefs = Preferences()
+    for text in ["", "인증번호 111111", "광고 1,000원", "승인 거절"] {
+        #expect(
+            ShortcutDelivery(Notice(body: text), prefs: prefs, now: noon).scope(in: prefs) == .settingsOnly)
+    }
+    let cancel = Notice(title: "봄식당", body: "부분 취소 2,500원", time: noon)
+    let delivery = ShortcutDelivery(cancel, prefs: prefs, now: noon)
+    #expect(delivery.scope(in: prefs) == .all)
+    let original = sample(date: noon - 86400 * 90)
+    var ledger = Ledger(rows: [original], prefs: prefs)
+    _ = try ledger.receive(delivery)
+    #expect(ledger.rows.last?.original == original.id)
+}

@@ -38,11 +38,19 @@ enum ShortcutSource: String, CaseIterable, Codable, Identifiable {
         return """
             ‘\(shortcutName)’ 단축어를 만들어 줘. ‘\(rawValue)’ 앱에서 알림을 받을 때만 자동 실행해. \
             동작은 ‘차곡’의 ‘금융 알림 기록’ 하나만 추가해. \
-            자동화에서 받은 알림의 본문을 본문에, 제목을 제목에, 부제를 부제에, 날짜를 시각에 연결해. \
+            ‘단축어 입력’ 대신 트리거의 알림 변수에서 본문과 제목을 각각 본문과 제목에 연결해. \
+            부제와 날짜가 제공될 때만 부제와 시각에 연결해. 필터와 실행 전 확인은 꺼 줘. \
             출처는 ‘\(rawValue)’로 지정해. 실행할 때 입력을 묻거나 앱을 열지 마.
             """
     }
     var mapping: String { self == .sms ? "메시지 → 콘텐츠" : "알림 → 본문" }
+    var fields: [(name: String, value: String)] {
+        if self == .sms { return [("본문", mapping), ("출처", rawValue)] }
+        return [
+            ("본문", mapping), ("제목", "알림 → 제목"), ("출처", isNamed ? rawValue : "금융 앱 이름"),
+            ("부제", "알림 → 부제"), ("시각", "알림 → 날짜"),
+        ]
+    }
     // Never consume a user-entered URL or execute a remote workflow. Only open the import page.
     func importPage(_ configured: [String: String]) -> URL? {
         guard isNamed, let value = configured[rawValue],
@@ -64,17 +72,36 @@ struct SetupAttempt: Codable, Equatable {
 
 // Retain only field presence, a status and timestamps, never the notification text.
 struct ShortcutReceipt: Codable, Equatable, Sendable {
-    enum Outcome: String, Codable { case empty, ignored, recorded, review, duplicate, needsTitle, amount }
+    enum Outcome: String, Codable {
+        case empty, ignored, recorded, review, duplicate, repeated, needsTitle, amount
+    }
     let time: Date
     let outcome: Outcome
     let bodyPresent: Bool
     let titlePresent: Bool
     var lastRecorded: Date?
+    var lastDuplicate: Date?
+    var lastInput: Date?
+    // Optional to read receipts from installations predating the activity summary.
+    var activity: [Event]?
+    struct Event: Codable, Equatable, Sendable {
+        let time: Date
+        let outcome: Outcome
+        var stored: Bool {
+            switch outcome {
+            case .recorded, .review, .duplicate, .needsTitle, .amount: true
+            case .empty, .ignored, .repeated: false
+            }
+        }
+    }
+    func recent(at now: Date) -> [Event] {
+        (activity ?? []).filter { $0.time > now - 86400 && $0.time <= now }
+    }
 
     static func bucket(_ source: String) -> String {
         let key = Parser.normalize(source)
         return ShortcutSource.allCases.first {
-            $0.isNamed && Parser.normalize($0.rawValue) == key
+            $0 != .other && Parser.normalize($0.rawValue) == key
         }?.rawValue ?? "unattributed"
     }
 
@@ -84,7 +111,8 @@ struct ShortcutReceipt: Codable, Equatable, Sendable {
         case .ignored: return "내용을 받았지만 거래를 찾지 못했어요"
         case .recorded: return "거래 제안이 도착했어요"
         case .review: return "확인이 필요한 제안이 도착했어요"
-        case .duplicate: return "겹치는 거래를 찾았어요"
+        case .duplicate: return "중복 의심 제안을 저장했어요"
+        case .repeated: return "이미 받은 알림이에요"
         case .needsTitle: return "사용처를 찾지 못했어요"
         case .amount: return "거래 금액을 확인해 주세요"
         }
@@ -106,24 +134,62 @@ struct ShortcutReceipt: Codable, Equatable, Sendable {
         case .amount: return "거래 제안에서 실제 원화 금액을 선택하거나 입력하세요."
         case .recorded: return "거래 제안에서 검토하고 확정하면 장부에 반영돼요."
         case .review: return "확인 전까지 합계에서 제외돼요."
-        case .duplicate: return "중복으로 합산하지 않았어요. 실제로 두 번 결제했다면 거래 제안을 살펴보세요."
+        case .duplicate: return "거래 제안에서 두 건을 비교해 주세요. 확인 전에는 합산하지 않아요."
+        case .repeated: return "같은 승인 정보가 있어 새 제안을 추가하지 않았어요."
         }
     }
 }
 
+// Parse once. No notification text leaves this initializer.
+struct ShortcutDelivery: Sendable {
+    let now: Date
+    let bucket: String
+    let bodyPresent: Bool
+    let titlePresent: Bool
+    let empty: Bool
+    let row: Entry?
+    init(_ notice: Notice, prefs: Preferences, now: Date) {
+        self.now = now
+        bucket = ShortcutReceipt.bucket(notice.source)
+        let whitespace = CharacterSet.whitespacesAndNewlines
+        bodyPresent = !notice.body.trimmingCharacters(in: whitespace).isEmpty
+        titlePresent = !notice.title.trimmingCharacters(in: whitespace).isEmpty
+        empty = notice.text.trimmingCharacters(in: whitespace).isEmpty
+        row = empty ? nil : Parser.parse(notice, prefs: prefs, now: now)
+    }
+
+    enum Scope: Equatable {
+        case settingsOnly, all
+        case window(DateInterval)
+    }
+    func scope(in prefs: Preferences) -> Scope {
+        guard let row else { return .settingsOnly }
+        // Refunds need historical balances. Learned transfers also inspect unresolved
+        // duplicate references, including candidates whose dates the user changed.
+        if row.review == .refund || (row.waiting && !prefs.directory.rules.isEmpty) { return .all }
+        // Date-only OCR rows can be anywhere in this Seoul day. Cover the 3 minute
+        // duplicate window even when a payment crosses midnight.
+        let day = Seoul.calendar.dateInterval(of: .day, for: row.date)!
+        return .window(DateInterval(start: min(day.start, row.date - 180), end: max(day.end, row.date + 180)))
+    }
+}
+
 extension Ledger {
-    // Diagnostics and the transaction share the same Store.update commit.
     mutating func receive(_ notice: Notice, now: Date = Date()) throws -> String {
+        try receive(ShortcutDelivery(notice, prefs: prefs, now: now))
+    }
+
+    // The receipt and all affected proposals are committed together.
+    mutating func receive(_ input: ShortcutDelivery) throws -> String {
+        let now = input.now
         let count = rows.count
-        let body = !notice.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let title = !notice.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let bucket = ShortcutReceipt.bucket(notice.source)
         var receipts = prefs.receipts ?? [:]
+        let previous = receipts[input.bucket]
         let result: ShortcutReceipt.Outcome
-        if notice.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if input.empty {
             result = .empty
         } else {
-            _ = try ingest(notice, now: now)
+            _ = try ingestParsed(input.row, now: now)
             if rows.count > count, let row = rows.last {
                 switch row.review {
                 case .ready: result = .recorded
@@ -133,13 +199,18 @@ extension Ledger {
                 default: result = .review
                 }
             } else {
-                result = prefs.status == "이미 기록한 거래" ? .duplicate : .ignored
+                result = input.row == nil ? .ignored : .repeated
             }
         }
+        let event = ShortcutReceipt.Event(time: now, outcome: result)
+        var activity = previous?.recent(at: now) ?? []
+        activity.append(event)
         let receipt = ShortcutReceipt(
-            time: now, outcome: result, bodyPresent: body, titlePresent: title,
-            lastRecorded: result == .recorded ? now : receipts[bucket]?.lastRecorded)
-        receipts[bucket] = receipt
+            time: now, outcome: result, bodyPresent: input.bodyPresent, titlePresent: input.titlePresent,
+            lastRecorded: event.stored ? now : previous?.lastRecorded,
+            lastDuplicate: result == .duplicate || result == .repeated ? now : previous?.lastDuplicate,
+            lastInput: input.empty ? previous?.lastInput : now, activity: activity)
+        receipts[input.bucket] = receipt
         prefs.receipts = receipts
         return receipt.title
     }
@@ -150,14 +221,13 @@ struct SetupProgress {
     let attempt: SetupAttempt?
     let prefs: Preferences
     var match: ShortcutReceipt? {
-        guard source.isNamed, let r = prefs.receipts?[source.rawValue],
+        guard source != .other, let r = prefs.receipts?[source.rawValue],
             r.time >= (attempt?.started ?? .distantPast)
         else { return nil }
         return r
     }
     var unidentified: ShortcutReceipt? {
-        guard let attempt, let r = prefs.receipts?["unattributed"], r.time >= attempt.started,
-            r.time > (match?.time ?? .distantPast)
+        guard match == nil, let attempt, let r = prefs.receipts?["unattributed"], r.time >= attempt.started
         else { return nil }
         return r
     }
