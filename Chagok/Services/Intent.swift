@@ -36,8 +36,11 @@ struct RecordFinanceIntent: AppIntent {
         }
         let input = notice
         do {
-            let outcome = try await Store.shared.receive(input)
-            return .result(value: outcome)
+            let delivery = try await Store.shared.saveDelivery(input)
+            if let request = delivery.input {
+                await DeviceAssistant.shared.enrich(request)
+            }
+            return .result(value: delivery.message)
         } catch {
             throw LedgerError.storage
         }

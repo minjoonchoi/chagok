@@ -110,6 +110,26 @@ import XCTest
         XCTAssertTrue(review.waitForExistence(timeout: 5))
         if !sum.isEmpty { XCTAssertEqual(total.label, sum) }
     }
+    func testCompareNoticeBeforeAndDuringEdit() {
+        let app = launch(["-fixtures", "-proposals"])
+        let review = app.buttons["reviewLink"]
+        XCTAssertTrue(review.waitForExistence(timeout: 6))
+        review.tap()
+        let preview = app.descendants(matching: .any)["noticePreview"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        XCTAssertTrue(preview.label.contains("승인") || preview.label.contains("결제"))
+        capture("26-notice-compare")
+        let edit = app.buttons["editProposal"]
+        if !edit.isHittable { app.swipeUp() }
+        edit.tap()
+        XCTAssertTrue(app.navigationBars["제안 수정"].waitForExistence(timeout: 5))
+        XCTAssertTrue(preview.waitForExistence(timeout: 3))
+        capture("27-notice-edit")
+        app.buttons["적용"].tap()
+        XCTAssertTrue(app.buttons["swipeConfirm"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["남은 제안 2건"].exists)
+    }
+
     func testProposalReviewAndUndo() {
         let app = launch(["-fixtures", "-proposals"])
         let review = app.buttons["reviewLink"]

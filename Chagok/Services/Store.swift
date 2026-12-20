@@ -104,15 +104,20 @@ actor Store {
     // A background launch normally has no cached wallet. Never publish a partial
     // ledger to read() or update(). There is no suspension between fetch and save.
     func receive(_ notice: Notice, now: Date = Date()) throws -> String {
+        try saveDelivery(notice, now: now).message
+    }
+
+    // Return work only for the exact inserted row, and only after SwiftData saved it.
+    func saveDelivery(_ notice: Notice, now: Date = Date()) throws -> (message: String, input: ProposalInput?) {
         if cached != nil {
-            return try update { try $0.receive(notice, now: now) }
+            return try update { try $0.stageDelivery(ShortcutDelivery(notice, prefs: $0.prefs, now: now)) }
         }
         let context = ModelContext(try open())
         context.autosaveEnabled = false
         let settings = FetchDescriptor<LocalRecord>(predicate: #Predicate { $0.key == "settings" })
         guard let record = try context.fetch(settings).first else {
             // Initialize an empty store, or fail closed if its settings are missing.
-            return try update { try $0.receive(notice, now: now) }
+            return try update { try $0.stageDelivery(ShortcutDelivery(notice, prefs: $0.prefs, now: now)) }
         }
         let decoder = JSONDecoder()
         let prefs = try decoder.decode(Preferences.self, from: record.payload)
@@ -120,7 +125,7 @@ actor Store {
         var snapshot = Ledger(prefs: prefs)
         switch input.scope(in: prefs) {
         case .all:
-            return try update { try $0.receive(input) }
+            return try update { try $0.stageDelivery(input) }
         case .settingsOnly: break
         case .window(let interval):
             let start = interval.start.timeIntervalSince1970
@@ -138,7 +143,7 @@ actor Store {
             }
         }
         var next = snapshot
-        let result = try next.receive(input)
+        let result = try next.stageDelivery(input)
         try persist(next, previous: snapshot)
         NotificationCenter.default.post(name: .ledgerChanged, object: nil)
         return result

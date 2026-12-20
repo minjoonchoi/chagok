@@ -90,3 +90,39 @@ extension Ledger {
             untilDay: day, filtered: filter.active)
     }
 }
+
+// The model can select a highlight, never supply a number, a verdict, or financial advice.
+struct SpendingHighlight: Equatable, Sendable {
+    let category: String
+    let delta: Int64
+    let period: String
+
+    var sentence: String {
+        category + " 순지출이 " + period + "보다 " + abs(delta).won + (delta > 0 ? " 늘었어요." : " 줄었어요.")
+    }
+
+    static func candidates(_ book: Ledger, month: Date, filter: Filter, now: Date) -> [Self] {
+        let start = Seoul.month(month)
+        guard start <= now else { return [] }
+        let previous = Seoul.offset(start, -1)
+        let current = start == Seoul.month(now)
+        let day = Seoul.calendar.component(.day, from: now)
+        let comparison = current ? "지난달 같은 기간" : Seoul.text(previous, "M월")
+        func sums(_ date: Date) -> [String: Int64] {
+            let rows = book.list(date, filter, now: now, analysis: true).filter {
+                ($0.kind == .expense || $0.kind == .refund) && categories.contains($0.category)
+                    && $0.category != "미분류" && (!current || Seoul.calendar.component(.day, from: $0.date) <= day)
+            }
+            return Dictionary(grouping: rows, by: \.category).mapValues { Totals($0, include: true).spend }
+        }
+        let baseline = sums(previous)
+        var facts = [Self]()
+        for (label, amount) in sums(start) {
+            guard let old = baseline[label], amount != old else { continue }
+            facts.append(Self(category: label, delta: amount - old, period: comparison))
+        }
+        return facts.sorted {
+            abs($0.delta) == abs($1.delta) ? $0.category < $1.category : abs($0.delta) > abs($1.delta)
+        }
+    }
+}

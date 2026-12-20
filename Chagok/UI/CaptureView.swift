@@ -135,6 +135,14 @@ struct CaptureView: View {
             let proposed = try await Store.shared.update { try $0.proposeCaptures(rows) }
             await state.refresh()
             ids = proposed
+            saving = false
+            // A scan can be closed immediately. No model request delays the first review.
+            for candidate in rows {
+                guard !Task.isCancelled else { break }
+                guard let row = state.book.item(candidate.id),
+                    let input = ProposalInput(row, captureLine: candidate.modelLine) else { continue }
+                await DeviceAssistant.shared.enrich(input)
+            }
         } catch {
             self.error = "아직 등록되지 않았어요. 사진을 다시 선택해 주세요."
             photos = []

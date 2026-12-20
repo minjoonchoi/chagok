@@ -36,42 +36,56 @@ enum Parser {
     private static let price = #"(?<![\d.,])(?:\d{1,3}(?:,\d{3})+|\d+)\s*원|₩\s*[\d,]+"#
     private static let noise = #"(?:남은\s*)?(?:잔액|한도|누적|잔고|이용가능액|이용가능금액|가용금액|총사용액)[^\d\n]{0,14}[\d,]+\s*원?"#
     static func parse(_ notice: Notice, prefs: Preferences, now: Date) -> Entry? {
-        let text = notice.text.precomposedStringWithCanonicalMapping
+        let original = notice.text.precomposedStringWithCanonicalMapping
+            .replacingOccurrences(of: #"\p{Cf}"#, with: "", options: .regularExpression)
+        let text = original.replacingOccurrences(
+            of: #"(?:[\d,]+\s*원(?:이|을)?\s*)?(?:포인트\s*)?적립\s*(?:될\s*)?예정(?:이에요|입니다)?(?:\s*[:：]?\s*[\d,]+\s*원)?"#,
+            with: " ", options: .regularExpression)
         func matches(_ pattern: String) -> Bool {
             text.range(of: pattern, options: .regularExpression) != nil
         }
         guard
             !matches(
-                #"(?i)인증|비밀번호|보안코드|verification|one.time.password|광고|거절|실패|예정|결제\s*요청|한도\s*초과|승인\s*불가|OTP|송금\s*요청|취소\s*요청"#
+                #"(?i)인\s*증|비밀\s*번호|보안\s*(?:코드|번호)|일회용|확인\s*코드|passcode|cvc|cvv|로그인|verification|one.time.password|광고|거절|실패|예정|결제\s*요청|한도\s*초과|승인\s*불가|OTP|송금\s*요청|취소\s*요청"#
             )
         else { return nil }
         let refund = matches("취소|환불")
         let internalMove = matches(#"내\s*계좌\s*(?:간|로)|카드\s*대금|카드값"#)
-        let incoming = matches("입금|급여|월급|받았습니다")
-        let payment = matches(#"승인|결제|일시불|할부|구매|자동\s*납부"#)
-        let transfer = matches("송금|이체|출금|보냈|보내기")
-        guard refund || internalMove || incoming || payment || transfer else { return nil }
+        let incoming = matches(#"입금|급여|월급|받았습니다|받았어요|님이[^\n]{0,36}보냈|들어왔어요"#)
+        let payment = matches(#"승인|결제|일시불|할부|구매|자동\s*납부|썼어요|사용했|지불했|이용했"#)
+        let transfer = matches("송금|이체|출금|보냈|보내기|빠져나갔")
+        let uncertain = !(refund || internalMove || incoming || payment || transfer)
+        if uncertain {
+            // Keep plausible unfamiliar transaction language for a human decision.
+            guard matches(#"(?:에서|에게|으로|한테|님이|출금액|이용액|지출|지급|인출|납부|차감|정산|지불|매입|빠졌|사용액|거래완료|결제처)"#),
+                !matches(#"혜택|쿠폰|할인받|이벤트|안내|명세서|이번\s*달|총\s*사용|이용\s*한도|잔액|잔고|적립금|포인트|추천|청구서|받으세요"#)
+            else { return nil }
+        }
         let clean = text.replacingOccurrences(
             of: #"(?:이용\s*)?한도\s*잔여액"#, with: "한도", options: .regularExpression
         )
         .replacingOccurrences(of: noise, with: "", options: .regularExpression)
+        .replacingOccurrences(of: #"(?:적립(?:금)?|할인액|포인트)\s*[:：]?\s*[\d,]+\s*원|[\d,]+\s*원\s*(?:적립|할인)"#, with: " ", options: .regularExpression)
         let hits = clean.matches(of: #/(?:\d{1,3}(?:,\d{3})+|\d+)\s*원|₩\s*[\d,]+/#).filter { match in
             guard match.range.lowerBound > clean.startIndex else { return true }
             let previous = clean[clean.index(before: match.range.lowerBound)]
             return !previous.isNumber && previous != "." && previous != ","
         }
-        let amounts = Set(
-            hits.compactMap { Int64($0.0.filter(\.isNumber)) }.filter { $0 > 0 && $0 <= .limit })
+        var amounts = [Int64]()
+        for hit in hits {
+            if let value = Int64(hit.0.filter(\.isNumber)), value > 0, value <= .limit,
+                !amounts.contains(value) { amounts.append(value) }
+        }
         let foreign = matches(#"(?i)USD|EUR|JPY|달러|\$|유로|엔화"#)
         guard !hits.isEmpty || foreign || matches(#"금액\s*비공개|금액\s*\*+"#) else { return nil }
         let amount = amounts.count == 1 ? amounts.first : nil
         let kind: Kind =
-            refund ? .refund : internalMove ? .transfer : incoming ? .income : payment ? .expense : .transfer
+            refund ? .refund : internalMove ? .transfer : incoming ? .income : (payment || uncertain) ? .expense : .transfer
         let stripped = clean.replacingOccurrences(
             of: BankAccount.mask, with: " ", options: .regularExpression)
-        let name = merchant(in: stripped, source: notice.source)
+        let name = uncertain ? "" : merchant(in: stripped, source: notice.source)
         let transaction = transactionTime(in: clean, relativeTo: notice.time ?? now)
-        let source = safe(String(notice.source.prefix(40)))
+        let source = safe(String(NoticePreview.redact(notice.source).prefix(40)))
         var row = Entry(
             author: prefs.author, date: transaction ?? notice.time ?? now, received: now,
             estimated: transaction == nil && notice.time == nil, kind: kind, amount: amount, merchant: name,
@@ -88,9 +102,12 @@ enum Parser {
         } else if name.isEmpty && kind == .expense {
             row.review = .merchant
         }
-        if row.review == .transfer || row.review == .incoming {
+        row.proposal = Proposal(notice: NoticePreview(notice),
+            amountChoices: (2...6).contains(amounts.count) && !foreign ? amounts : nil,
+            warnings: uncertain ? ["수입·지출 확인"] : [])
+        if !refund && !internalMove && (kind == .transfer || (incoming && !matches("급여|월급"))) {
             row.move = Movement(
-                incoming: row.review == .incoming, account: BankAccount.detect(text, source: source))
+                incoming: incoming, account: BankAccount.detect(text, source: source))
         }
         return row
     }
@@ -117,6 +134,7 @@ enum Parser {
         var value = text
         let removals = [
             #"\[[^\]\n]*\]"#, #"(?:승인번호|계좌번호|인증번호)\s*[:：]?\s*[\d-]+"#,
+            #"님이|썼어요|빠져나갔(?:어요|습니다)?|들어왔어요|사용했어요|지불했어요|이용했어요|보냈어요|받았어요"#,
             price, #"(?:\d{4}[-/.])?\d{1,2}[/.:]\d{1,2}(?:[/.:]\d{1,2})?"#,
             #"(?:현대|삼성|신한|국민|롯데|하나|우리|가상|KB|NH)?카드|카카오뱅크|토스뱅크|카드사|은행알림"#,
             #"(?:자동\s*(?:이체|출금|납부|결제)|정기\s*결제|결제|송금|출금|이체|입금|승인|환불|취소|구매|보냈|받았)(?:했어요|됐어요|했습니다|되었습니다|습니다|완료|됨)?"#,
@@ -133,7 +151,8 @@ enum Parser {
             if s.contains(where: \.isLetter), normalize(s) != normalize(source),
                 !["토스", "은행", "알림", "결제알림", "알려드려요"].contains(s), s.count <= 36
             {
-                return safe(s)
+                let candidate = safe(NoticePreview.redact(s))
+                if !candidate.contains("•••") { return candidate }
             }
         }
         return ""

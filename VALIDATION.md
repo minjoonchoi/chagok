@@ -2,16 +2,24 @@
 
 2026년 12월 20일 · Debian 13 x86_64 · Swift 6.1.2
 
+## 1.8 · 알림 대조와 기기 내 분석
+
+- 가상 알림·문자와 OCR 행으로 추가한 공통 테스트 12건은 입력 가림과 원문 보관 기간, 이전 버전 호환, 사용자 수정과 모델 응답의 순서, 중복 및 승인 재수신, 복수 금액 선택과 취소, 거래 방향과 분류 충돌, 같은 기간의 지출 변화를 다룬다. 모델 응답은 고정된 가상 값이다. 실제 추론 품질은 측정하지 않았다.
+- Xcode에서 SwiftData의 `pendingPreviewSurvivesColdReceiptButNotConfirmation`과 XCUITest의 `testCompareNoticeBeforeAndDuringEdit`를 실행한다. 화면 테스트용 `-testStore`에서는 AI를 끈다.
+- 실기기에서는 테스트 인자를 제거하고 자동 기록 설정에서 한국어 가상 AI 분석을 실행한다. 실행 전후 거래 수와 수신 기록이 그대로여야 한다. Apple Intelligence를 사용할 수 없는 기기에서도 기본 제안과 수정이 가능해야 한다.
+- 잠금·앱 비활성·오프라인 상태별로 단축어 입력, 최초 로컬 저장, AI 보완, 활성화 후 재시도를 구분한다. 앱을 재실행해 문구가 남는지, 확정·제외 후 사라지는지, 계좌번호와 인증정보가 보이지 않는지 확인한다. 실거래 원문은 캡처하거나 디버그 로그에 기록하지 않는다.
+- 작은 iPhone, 큰 글자, VoiceOver에서 원문 줄바꿈과 원문 위의 스와이프, 버튼으로 금액 선택, 중복 후보 두 건 비교와 수정 후 별도 확정을 점검한다. 두 달 이상 가상 자료로 분석 한 줄과 해당 상세의 조건을 대조한다.
+
 ## 실행 결과
 
 | 범위 | 실행 | 결과 |
 | --- | --- | --- |
-| 공통 모듈 디버그 빌드 및 테스트 | swift test -j 4 | Swift Testing 110건 통과 |
-| 공통 모듈 릴리스 빌드 및 테스트 | swift test -c release -j 4 | 같은 110건 통과 |
+| 공통 모듈 디버그 빌드 및 테스트 | swift test -j 4 | Swift Testing 122건 통과 |
+| 공통 모듈 릴리스 빌드 및 테스트 | swift test -c release -j 4 | 같은 122건 통과 |
 | 공통 로직 타입 검사 | swiftc -typecheck -swift-version 5 -strict-concurrency=targeted Chagok/Core/*.swift | 통과 |
 | 앱·테스트 Swift 구문 검사 | swiftc -frontend -parse | 통과. Apple 프레임워크 타입 검사와 링크는 제외 |
-| 프로젝트와 plist | plutil 및 Scripts/check_project.py | 3개 타깃, Swift 파일 41개, 직접 패키지 2개, 프로젝트 객체 129개, 토끼 SVG 9개, 거래 SVG 16개, 앱 아이콘 PNG 3개 확인 |
-| iOS 27 앱 빌드, SwiftData 4건, Vision 1건, XCUITest 16건, 실화면 캡처 | Scripts/verify-ios.sh | 미실행. 실행 전 확인에서 xcodebuild와 xcrun을 찾지 못해 종료 코드 69 반환 |
+| 프로젝트와 plist | plutil 및 Scripts/check_project.py | 3개 타깃, Swift 파일 44개, 직접 패키지 2개, 프로젝트 객체 135개, 토끼 SVG 9개, 거래 SVG 16개, 앱 아이콘 PNG 3개 확인 |
+| iOS 27 앱 빌드, SwiftData 5건, Vision 1건, XCUITest 17건, 실화면 캡처 | Scripts/verify-ios.sh | 미실행. 실행 전 확인에서 xcodebuild와 xcrun을 찾지 못해 종료 코드 69 반환 |
 | Google 실계정과 실기기 알림 | 기기 점검표 | 미실행. iPhone과 테스트 계정이 필요함 |
 
 디버그 로그는 [swift-debug.txt](Evidence/swift-debug.txt), 릴리스 로그는 [swift-release.txt](Evidence/swift-release.txt)에 있다. 로그 앞부분의 XCTest 0건은 Linux에서 별도로 실행되는 XCTest 러너의 결과다. Swift Testing 집계는 각 로그의 “Test run with” 행에 있다.
@@ -151,6 +159,7 @@
 | 20 한 건씩 검토 | 오른쪽으로 밀어 한 건만 확정, 취소, 나중에 다시 검토 |
 | 21 거래 유형 | 수입 선택 후 편집기 없이 같은 카드에서 유형 변경, 실행 취소 및 정산 확정 |
 | 22 일별 달력 | 이전 달에서 15일을 선택해 당일 합계와 거래 확인 |
+| 26~27 알림 대조 | 거래 제안과 수정 화면에서 가상 알림 문구를 확인하고 적용 후 두 건 모두 미확정인지 검사 |
 | 24~25 정기결제 | 미확정 제안만 고정비로 선택하고 목록에서 확인한 뒤 별도 시나리오에서 이전 두 달의 고정비 적용과 실행 취소를 검사 |
 | 23 자동 기록 진단 | 가상 문자 제안의 최근 24시간 기록을 펼치고 캡처 가져오기로 이동 |
 | 18~19 지출 분석·퀴즈 | 비교 기준과 정답 공개. 큰 글자와 동작 줄이기도 확인 |

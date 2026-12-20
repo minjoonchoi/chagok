@@ -59,6 +59,7 @@ struct TransferComparison: View {
     private func detail(_ row: Entry, _ side: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(side + " · " + state.accountLabel(row)).font(.subheadline)
+            NoticeComparison(row: row)
             Text(row.value.won).monospacedDigit().bold()
             Text(row.display + " · " + row.source).font(.callout)
             Text(

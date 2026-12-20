@@ -48,7 +48,7 @@ extension Ledger {
         } else {
             suggestRefund(&row)
         }
-        row.proposal = Proposal()
+        if row.proposal == nil { row.proposal = Proposal() }
         try put(row)
         discover(row)
         try autoPair(row.id)
@@ -60,6 +60,7 @@ extension Ledger {
     mutating func put(_ input: Entry, remember: Bool = false, linking: Bool = false) throws {
         var row = input
         row.author = prefs.author
+        if row.deleted { row.proposal = nil }
         row.merchant = Parser.safe(row.merchant)
         row.memo = Parser.safe(row.memo)
         row.method = Parser.safe(row.method)
@@ -67,7 +68,7 @@ extension Ledger {
             guard linking || (!old.linked && !row.linked), old.revision == row.revision else {
                 throw LedgerError.changed
             }
-            if old.proposal != nil && row.proposal == nil && !linking { throw LedgerError.changed }
+            if old.proposal != nil && row.proposal == nil && !linking && !row.deleted { throw LedgerError.changed }
             row.revision += 1
             row.author = old.author
         }

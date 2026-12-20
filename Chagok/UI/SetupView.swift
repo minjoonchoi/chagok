@@ -10,6 +10,8 @@ struct SetupView: View {
     @AppStorage("haru.setup.attempts") private var stored = Data()
     @AppStorage("haru.setup.manual") private var manual = false
     @State private var demo: Entry?
+    @State private var testingAI = false
+    @State private var aiResult: String?
     @State private var warning: String?
     @State private var adjusting = false
     @State private var showManual = false
@@ -113,6 +115,34 @@ struct SetupView: View {
                 if let demo { Text("예시 · " + demo.display + " · " + demo.value.won + " · " + demo.category) }
             } footer: {
                 Text("차곡을 열어 둘 필요는 없어요. 놓친 알림은 소급해서 가져올 수 없어요. 예시는 저장하지 않아요.")
+            }
+            Section {
+                LabeledContent("알림과 캡처", value: DeviceAssistant.available ? "기본 규칙 + AI" : "기본 규칙")
+                if DeviceAssistant.available {
+                    Button(testingAI ? "분석 중…" : "가상 알림으로 AI 확인하기") {
+                        testingAI = true
+                        aiResult = nil
+                        Task {
+                            defer { testingAI = false }
+                            var demoBook = Ledger()
+                            let notice = Notice(body: "달빛베이커리에서 6,500원이 차감됐어요.")
+                            guard let draft = try? demoBook.stageDelivery(
+                                ShortcutDelivery(notice, prefs: demoBook.prefs, now: Date())),
+                                let input = draft.input, let hint = await DeviceAssistant.extract(input),
+                                (try? demoBook.applyHint(hint, to: input)) == true, let row = demoBook.rows.first
+                            else {
+                                aiResult = "이번에는 AI 제안이 없어요. 기본 규칙으로 계속 기록할 수 있어요."
+                                return
+                            }
+                            aiResult = "예시 · " + row.display + " · " + row.value.won + " · " + row.category
+                        }
+                    }.disabled(testingAI)
+                    if let aiResult { Text(aiResult).font(.footnote) }
+                }
+            } header: {
+                Text("이 기기에서 분석")
+            } footer: {
+                Text("제안에서 실제 알림과 비교할 수 있어요. 민감한 번호와 잔액은 가리고, 확정하거나 제외하면 문구를 지워요. AI를 쓸 수 없을 때도 기본 규칙으로 제안을 만들어요.")
             }
         }
         .navigationTitle("자동 기록 설정").navigationBarTitleDisplayMode(.inline)

@@ -46,6 +46,8 @@ enum CaptureProfile: String, CaseIterable, Identifiable, Sendable {
 
 struct Candidate: Identifiable, Sendable {
     var row: Entry
+    var modelLine: String?
+    var choices: [Int64]?
     let page: Int
     var id: UUID { row.id }
     var warnings: [String] = []
@@ -298,7 +300,18 @@ enum CaptureParser {
                 row.move = Movement(incoming: kind == .income, account: account)
                 row.review = kind == .income ? .incoming : .transfer
             }
-            output.append(Candidate(row: row, page: page, warnings: warnings, selected: warnings.isEmpty))
+            var options: [Int64] = []
+            if amounts.count > 1 && row.kind == .expense && row.move == nil && !warnings.contains("원화 금액 확인") {
+                for match in amounts {
+                    if let value = Int64(match.0.filter(\.isNumber)), value > 0 && value <= .limit,
+                        !options.contains(value) { options.append(value) }
+                }
+            }
+            let choices = (2...6).contains(options.count) ? options : nil
+            if choices != nil { row.amount = nil; row.review = .amount }
+            let modelLine = row.kind == .expense && row.move == nil ? NoticePreview.redact(combined) : nil
+            output.append(Candidate(row: row, modelLine: modelLine, choices: choices,
+                page: page, warnings: warnings, selected: warnings.isEmpty))
         }
         return output
     }

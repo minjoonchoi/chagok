@@ -1,6 +1,34 @@
 import PhotosUI
 import SwiftUI
 
+struct NoticeComparison: View {
+    let row: Entry
+    @Environment(\.scenePhase) private var phase
+
+    @ViewBuilder var body: some View {
+        if let notice = row.proposal?.notice, !notice.text.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                let title = row.source == "거래 문자" ? "문자 원문" : "알림 원문"
+                Label(title + " · " + row.source + " · " + Seoul.stamp(row.received),
+                    systemImage: row.source == "거래 문자" ? "message" : "bell")
+                    .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                if phase == .active {
+                    if !notice.title.isEmpty { Text(verbatim: notice.title).fontWeight(.semibold) }
+                    if !notice.subtitle.isEmpty { Text(verbatim: notice.subtitle) }
+                    if !notice.body.isEmpty { Text(verbatim: notice.body) }
+                } else {
+                    Text("알림 내용 가림")
+                }
+            }
+            .font(.subheadline).multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .privacySensitive().accessibilityElement(children: .combine)
+            .accessibilityIdentifier("noticePreview")
+        }
+    }
+}
+
 struct InboxView: View {
     @Environment(Wallet.self) private var state
     @Environment(\.dismiss) private var dismiss
@@ -76,6 +104,8 @@ struct InboxView: View {
                                                     }
                                                 }
                                             }
+                                            NoticeComparison(row: row)
+                                            if let prior = state.book.item(row.duplicateOf) { NoticeComparison(row: prior) }
                                             ReviewLine(row: row)
                                             RecurringChoice(row: row, busy: $busy)
                                         }
@@ -297,6 +327,7 @@ private struct ProposalLine: View {
                         }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(
                             Rectangle())
                     }.buttonStyle(.plain).accessibilityHint("제안 수정").accessibilityIdentifier("editProposal")
+                    NoticeComparison(row: row)
                     RecurringChoice(row: row, busy: $busy)
                     if row.kind != .refund {
                         Menu {
@@ -363,6 +394,7 @@ private struct SwipeProposal: View {
     private func allowed(_ d: ProposalSwipe) -> Bool { d == .confirm ? canConfirm : canExclude }
     private var hint: String {
         if dx == 0 {
+            if row.review == .amount && row.proposal?.amountChoices != nil { return "금액을 선택하거나 직접 수정할 수 있어요" }
             if showsPresets && row.needsKindChoice { return "유형을 선택한 뒤 오른쪽으로 밀어 확정하세요" }
             if !canConfirm { return "먼저 내용을 확인해 주세요" }
             return canExclude ? "카드를 왼쪽이나 오른쪽으로 밀어 보세요" : "오른쪽으로 밀어 이체를 확정하세요"
@@ -460,7 +492,11 @@ private struct SwipeProposal: View {
             }
         }
         .contentShape(Rectangle())
-        .simultaneousGesture(
+        .simultaneousGesture(swipeGesture)
+        .accessibilityElement(children: .combine).accessibilityIdentifier("proposalCard")
+    }
+
+    private var swipeGesture: some Gesture {
             DragGesture(minimumDistance: 15, coordinateSpace: .global)
                 .updating($drag) { value, shift, _ in shift = value.translation }
                 .onEnded { value in
@@ -471,14 +507,23 @@ private struct SwipeProposal: View {
                         decide(d)
                     }
                 }
-        )
-        .accessibilityElement(children: .combine).accessibilityIdentifier("proposalCard")
     }
 
     private var face: some View {
         VStack(spacing: 10) {
             summary
-            if showsPresets { presets }
+            if showsPresets {
+                NoticeComparison(row: row).simultaneousGesture(swipeGesture)
+                if duplicate, let prior { NoticeComparison(row: prior).simultaneousGesture(swipeGesture) }
+                if row.proposal?.assisted == true {
+                    Label("기기에서 AI로 보완한 제안", systemImage: "sparkles")
+                        .font(.caption).foregroundStyle(theme.ink)
+                }
+                if row.review == .amount, let options = row.proposal?.amountChoices {
+                    amountChoices(options)
+                }
+                presets
+            }
             RecurringChoice(row: row, busy: $busy)
         }.padding(16).frame(maxWidth: .infinity, minHeight: 235)
             .background(
@@ -495,8 +540,37 @@ private struct SwipeProposal: View {
     private var showsPresets: Bool {
         !row.linked && state.book.uniquePartner(row) == nil
     }
+    private func amountChoices(_ options: [Int64]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("실제 거래 금액을 골라 주세요").font(.subheadline.bold())
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 240 : 118))]) {
+                ForEach(options, id: \.self) { value in
+                    Button {
+                        let snapshot = row
+                        busy = true
+                        Task {
+                            defer { busy = false }
+                            do {
+                                let change = try await Store.shared.update {
+                                    try $0.pickAmount(value, for: snapshot)
+                                }
+                                state.toast = Feedback(message: value.won + " 선택", undo: change)
+                            } catch { message = error.localizedDescription }
+                            await state.refresh()
+                        }
+                    } label: {
+                        VStack {
+                            Text(value.won).monospacedDigit()
+                            if row.proposal?.suggestedAmount == value { Text("AI 추천").font(.caption) }
+                        }.frame(maxWidth: .infinity, minHeight: 44)
+                    }.buttonStyle(.bordered).accessibilityIdentifier("amountChoice-\(value)")
+                }
+            }
+        }
+    }
     private var purpose: String? {
         if row.needsKindChoice {
+            if let kind = row.proposal?.suggestedKind { return "AI 추천 · " + kind.rawValue + "  맞는 유형을 골라 주세요" }
             switch row.review {
             case .incoming: return "어떤 입금인가요?"
             case .transfer: return "어떤 송금인가요?"
@@ -614,7 +688,7 @@ private struct SwipeProposal: View {
                     }
                 }
             }
-            if row.needsKindChoice || row.review == .refund {
+            if row.needsKindChoice || row.review == .refund || row.proposal?.amountChoices != nil {
                 if let notes = row.proposal?.warnings.filter({ !Entry.kindWarnings.contains($0) }),
                     !notes.isEmpty
                 {

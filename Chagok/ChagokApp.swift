@@ -166,6 +166,16 @@ struct RootView: View {
             if phase == .background { await Store.shared.discardCache() }
             guard phase == .active else { return }
             await state.refresh()
+            // Retry a bounded set of untouched notification drafts after a suspended intent.
+            if DeviceAssistant.available {
+                let inbox = state.book.inbox.sorted { $0.received > $1.received }
+                for input in inbox.lazy.compactMap({ ProposalInput($0) }).prefix(12) {
+                    guard !Task.isCancelled else { return }
+                    if state.editor?.id != input.id, state.book.item(input.id)?.revision == input.revision {
+                        await DeviceAssistant.shared.enrich(input)
+                    }
+                }
+            }
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(30)) } catch { break }
                 await state.refresh()

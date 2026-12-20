@@ -14,6 +14,7 @@ struct AnalysisView: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.dynamicTypeSize) private var size
     @Environment(Wallet.self) private var state
+    @State private var highlight: SpendingHighlight?
     var body: some View {
         @Bindable var model = state
         let filter = state.analysis
@@ -21,6 +22,8 @@ struct AnalysisView: View {
         let comparison = state.book.comparison(state.month, filter, now: state.clock)
         let data = groups(filter, byShop: false)
         let shops = groups(filter, byShop: true)
+        let facts = SpendingHighlight.candidates(state.book, month: state.month, filter: filter, now: state.clock)
+        let selected = highlight.flatMap { facts.contains($0) ? $0 : nil }
         List {
             PulseView(pulse: insight, previous: comparison)
             if filter.active {
@@ -31,6 +34,19 @@ struct AnalysisView: View {
                     Label(
                         kind + (filter.includeExcluded ? " · 제외 거래 포함" : "") + " · 초기화",
                         systemImage: "xmark.circle")
+                }
+            }
+            if let fact = selected ?? facts.first, let part = data.first(where: { $0.title == fact.category }) {
+                NavigationLink {
+                    BreakdownView(part: part)
+                } label: {
+                    Label(fact.sentence, systemImage: selected == nil ? "bubble.left" : "sparkles")
+                        .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                }.accessibilityHint("해당 분류 내역 보기")
+                .task(id: facts) {
+                    highlight = nil
+                    guard let choice = await DeviceAssistant.highlight(facts), !Task.isCancelled else { return }
+                    highlight = choice
                 }
             }
             Section("분류별 순지출") {

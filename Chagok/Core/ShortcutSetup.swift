@@ -140,7 +140,7 @@ struct ShortcutReceipt: Codable, Equatable, Sendable {
     }
 }
 
-// Parse once. No notification text leaves this initializer.
+// Keep only the redacted preview on the draft. Receipts contain no message text.
 struct ShortcutDelivery: Sendable {
     let now: Date
     let bucket: String
@@ -179,6 +179,15 @@ extension Ledger {
         try receive(ShortcutDelivery(notice, prefs: prefs, now: now))
     }
 
+    mutating func stageDelivery(_ delivery: ShortcutDelivery) throws -> (message: String, input: ProposalInput?) {
+        let count = rows.count
+        let message = try receive(delivery)
+        guard rows.count > count, let row = rows.last, row.id == delivery.row?.id else {
+            return (message, nil)
+        }
+        return (message, ProposalInput(row))
+    }
+
     // The receipt and all affected proposals are committed together.
     mutating func receive(_ input: ShortcutDelivery) throws -> String {
         let now = input.now
@@ -192,7 +201,7 @@ extension Ledger {
             _ = try ingestParsed(input.row, now: now)
             if rows.count > count, let row = rows.last {
                 switch row.review {
-                case .ready: result = .recorded
+                case .ready: result = row.selectable ? .recorded : .review
                 case .merchant: result = .needsTitle
                 case .amount: result = .amount
                 case .duplicate: result = .duplicate

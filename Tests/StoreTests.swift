@@ -16,6 +16,22 @@
         }
     }
 
+    @Test func pendingPreviewSurvivesColdReceiptButNotConfirmation() async throws {
+        let store = Store(memory: true)
+        _ = try await store.read()
+        await store.discardCache()
+        let notice = Notice(title: "달빛점", body: "승인 7,700원 잔액 888,888원", source: "토스")
+        let saved = try await store.saveDelivery(notice, now: noon)
+        let job = try #require(saved.input)
+        let cold = try await store.reload()
+        let row = try #require(cold.inbox.first)
+        #expect(row.proposal?.notice?.body == "승인 7,700원 잔액 •••")
+        _ = try await store.update { try $0.confirm([row]) }
+        let applied = try await store.update { try $0.applyHint(ProposalHint(merchant: "달빛점", category: "식비"), to: job) }
+        let result = try await store.reload()
+        #expect(!applied && result.rows[0].proposal == nil && result.rows[0].confirmed)
+    }
+
     @Test func simultaneousIntentWrites() async throws {
         let store = Store(memory: true)
         _ = try await store.read()

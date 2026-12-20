@@ -3,6 +3,11 @@ import Foundation
 // Presence of this value keeps a row local even after all fields are ready.
 struct Proposal: Codable, Equatable, Sendable {
     var page: Int?
+    var notice: NoticePreview?
+    var amountChoices: [Int64]?
+    var suggestedAmount: Int64?
+    var suggestedKind: Kind?
+    var assisted: Bool?
     var pickedKind: Kind?
     var warnings: [String] = []
     var separateFrom: Set<UUID> = []
@@ -31,8 +36,10 @@ extension Ledger {
                 throw LedgerError.changed
             }
             row.proposal = Proposal(
-                page: candidate.page, warnings: candidate.warnings.filter { $0 != "송금 용도 확인" })
-            if let prior = next.rows.first(where: { Self.overlap(row, $0) && $0.review != .duplicate }) {
+                page: candidate.page, amountChoices: candidate.choices, warnings: candidate.warnings.filter { $0 != "송금 용도 확인" })
+            if row.amount == nil {
+                row.review = .amount
+            } else if let prior = next.rows.first(where: { Self.overlap(row, $0) && $0.review != .duplicate }) {
                 row.review = .duplicate
                 row.duplicateOf = prior.id
             } else if row.kind == .refund {
@@ -134,14 +141,23 @@ extension Ledger {
 
     // Resolution and editing never authorize publication.
     mutating func revise(_ changed: Entry) throws -> Reversal {
-        guard let old = item(changed.id), !old.confirmed, !old.linked, old.revision == changed.revision else {
+        guard let old = item(changed.id), !old.confirmed, !old.linked else { throw LedgerError.changed }
+        // An editor opened before the first AI result wins over that result, never another user's edit.
+        let onlyHint = changed.revision == 1 && old.revision == 2 && old.proposal?.assisted == true
+            && old.review != .duplicate && changed.proposal?.assisted != true
+        guard old.revision == changed.revision || onlyHint else {
             throw LedgerError.changed
         }
         var row = changed
+        row.revision = old.revision
         row.proposal = old.proposal ?? Proposal()
+        row.proposal?.assisted = nil
         if let id = old.duplicateOf, row.duplicateOf == nil { row.proposal?.separateFrom.insert(id) }
         if !row.deleted && row.review == .ready {
             row.proposal?.warnings = []
+            row.proposal?.amountChoices = nil
+            row.proposal?.suggestedAmount = nil
+            row.proposal?.suggestedKind = nil
             if row.kind != .refund { row.original = nil }
             if let prior = conflict(row) {
                 row.review = .duplicate
@@ -219,6 +235,7 @@ extension Ledger {
 
         if row.proposal == nil { row.proposal = Proposal() }
         row.proposal?.pickedKind = kind
+        row.proposal?.suggestedKind = nil
         row.proposal?.warnings.removeAll(where: Entry.kindWarnings.contains)
         row.kind = kind
         row.original = nil

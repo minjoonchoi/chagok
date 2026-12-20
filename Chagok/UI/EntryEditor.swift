@@ -117,6 +117,7 @@ struct EntryEditor: View {
                 if proposed {
                     Section {
                         Text(entry.proposalContext).font(.footnote)
+                        NoticeComparison(row: entry)
                         if entry.review == .duplicate { Text("수정하면 별도 거래로 검토해요.").font(.footnote) }
                         if let notes = entry.proposal?.warnings, !notes.isEmpty {
                             Text(notes.joined(separator: " · ")).font(.footnote.bold())
