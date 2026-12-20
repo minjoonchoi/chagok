@@ -23,6 +23,7 @@ struct Feedback: Identifiable {
 
 @MainActor @Observable final class Wallet {
     var book = Ledger()
+    var recurring = RecurringPayments()
     var month = Seoul.month(Date())
     var calendarDay: Date?
     var tab = 0
@@ -42,7 +43,11 @@ struct Feedback: Identifiable {
             if Date() >= Seoul.offset(clock, 1) && month == Seoul.month(clock) {
                 month = Seoul.month(Date())
             }
-            clock = Date()
+            let now = Date()
+            if !loaded || next.rows != book.rows || next.rows.contains(where: { $0.date > clock && $0.date <= now }) {
+                recurring = RecurringPayments(next.rows, now: now)
+            }
+            clock = now
             book = next
             loaded = true
         } catch { problem = LedgerError.storage.rawValue }
@@ -183,6 +188,7 @@ struct RootView: View {
     @MainActor func previewWallet() -> Wallet {
         let w = Wallet()
         w.book = (try? Ledger.demo()) ?? Ledger()
+        w.recurring = RecurringPayments(w.book.rows)
         w.loaded = true
         return w
     }

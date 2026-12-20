@@ -77,6 +77,7 @@ struct InboxView: View {
                                                 }
                                             }
                                             ReviewLine(row: row)
+                                            RecurringChoice(row: row, busy: $busy)
                                         }
                                     }.padding(.vertical, 3)
                                 }
@@ -85,7 +86,7 @@ struct InboxView: View {
                         if !ready.isEmpty {
                             Section {
                                 ForEach(ready) { row in
-                                    ProposalLine(row: row, selected: !skipped.contains(row.id)) {
+                                    ProposalLine(row: row, selected: !skipped.contains(row.id), busy: $busy) {
                                         if !skipped.insert(row.id).inserted { skipped.remove(row.id) }
                                     }
                                 }
@@ -261,6 +262,7 @@ private struct ProposalLine: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     let row: Entry
     let selected: Bool
+    @Binding var busy: Bool
     let toggle: () -> Void
     @State private var expanded = false
     var body: some View {
@@ -295,6 +297,7 @@ private struct ProposalLine: View {
                         }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(
                             Rectangle())
                     }.buttonStyle(.plain).accessibilityHint("제안 수정").accessibilityIdentifier("editProposal")
+                    RecurringChoice(row: row, busy: $busy)
                     if row.kind != .refund {
                         Menu {
                             ForEach(categories, id: \.self) { category in
@@ -476,6 +479,7 @@ private struct SwipeProposal: View {
         VStack(spacing: 10) {
             summary
             if showsPresets { presets }
+            RecurringChoice(row: row, busy: $busy)
         }.padding(16).frame(maxWidth: .infinity, minHeight: 235)
             .background(
                 LinearGradient(

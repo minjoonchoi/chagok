@@ -114,7 +114,7 @@ enum CaptureParser {
         var v = remove(timePattern, remove(datePattern, raw))
         v = remove(#"^\s*\d{1,2}\s*일(?:\s*\([월화수목금토일]\))?|(?:\s*원)?\s*잔액\s*$|(?:입금|출금)\s*액"#, v)
         v = remove(
-            #"입금|출금|체크카드|신용카드|일시불|\d+개월|할부|승인|취소|환불|거래일시|이용내역|거래내역|이용대금|결제|보낸\s*돈|받은\s*돈|송금|이체|잔액|잔고|오늘|어제|내역조회|[|·:•]"#,
+            #"자동\s*(?:이체|출금|납부|결제)|정기\s*결제|입금|출금|체크카드|신용카드|일시불|\d+개월|할부|승인|취소|환불|거래일시|이용내역|거래내역|이용대금|결제|보낸\s*돈|받은\s*돈|송금|이체|잔액|잔고|오늘|어제|내역조회|[|·:•]"#,
             v)
         v = remove(#"[\d*]{4,}|\S*\*+\S*"#, v)
         let stripped = v.split(whereSeparator: \.isWhitespace).joined(separator: " ").trimmingCharacters(
@@ -261,7 +261,7 @@ enum CaptureParser {
             } else if combined.contains("입금") || combined.contains("받은 돈") || money.contains("+") {
                 kind = .income
             } else if profile.isCard || combined.contains("승인") || combined.contains("결제")
-                || combined.contains("일시불") || combined.contains("출금") || money.contains("-")
+                || combined.contains("일시불") || combined.contains("출금") || combined.contains("자동납부") || money.contains("-")
             {
                 kind = .expense
             } else {

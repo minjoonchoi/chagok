@@ -1,235 +1,242 @@
 Swift version 6.1.2 (swift-6.1.2-RELEASE)
 Target: x86_64-unknown-linux-gnu
-[0/1] Planning build
+Another instance of SwiftPM is already running using './.build', waiting until that process has finished execution...[0/1] Planning build
 Building for debugging...
-[0/3] Write sources
-[1/3] Write swift-version--59EADE3FF7F9FF75.txt
-[3/6] Compiling ChagokRulesTests TransferTests.swift
-[4/6] Emitting module ChagokRulesTests
-[5/6] Compiling ChagokRulesTests StoreTests.swift
-[6/13] ./.build/x86_64-unknown-linux-gnu/debug/ChagokRulesPackageDiscoveredTests.derived/all-discovered-tests.swift
-[7/14] Write sources
-[8/14] Wrapping AST for ChagokRulesTests for debugging
-[10/17] Emitting module ChagokRulesPackageDiscoveredTests
-[11/17] Compiling ChagokRulesPackageDiscoveredTests ChagokRulesTests.swift
-[12/17] Compiling ChagokRulesPackageDiscoveredTests all-discovered-tests.swift
-[14/17] Emitting module ChagokRulesPackageTests
-[15/17] Write Objects.LinkFileList
-[16/17] Linking ChagokRulesPackageTests.xctest
-Build complete! (7.56s)
-Test Suite 'All tests' started at 2026-12-19 10:50:18.337
-Test Suite 'debug.xctest' started at 2026-12-19 10:50:18.339
-Test Suite 'debug.xctest' passed at 2026-12-19 10:50:18.339
+[0/2] Write swift-version--59EADE3FF7F9FF75.txt
+Build complete! (0.20s)
+Test Suite 'All tests' started at 2026-12-20 11:35:31.987
+Test Suite 'debug.xctest' started at 2026-12-20 11:35:31.989
+Test Suite 'debug.xctest' passed at 2026-12-20 11:35:31.989
 	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
-Test Suite 'All tests' passed at 2026-12-19 10:50:18.339
+Test Suite 'All tests' passed at 2026-12-20 11:35:31.989
 	 Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
 ◇ Test run started.
 ↳ Testing Library Version: 6.1.2 (d6b70f9ef9eb207)
 ↳ Target Platform: x86_64-unknown-linux-gnu
-◇ Test importedDuplicatesGoToReviewWithoutDoubleCounting() started.
-◇ Test tossBankAndSMSBeforePairing() started.
-◇ Test presetRechecksPotentialNewDuplicate() started.
-◇ Test malformedSheetsAreRejectedBeforeAnyWrite() started.
-◇ Test identitySurvivesDatabaseRoundTrip() started.
-◇ Test typeOnlyQuestionCanAcceptInferredKind() started.
-◇ Test cancelOwnership() started.
-◇ Test templateValidation() started.
-◇ Test batchClassificationStaysDraftAndReverses() started.
-◇ Test crossSourceCaptureDuplicate() started.
-◇ Test ambiguousOrUntrusted() started.
 ◇ Test calendarRefundReducesOnlyRefundDayAcrossYears() started.
-◇ Test sameValueDifferentDirectionOrDate() started.
-◇ Test tossAndIssuerDifferentMerchants() started.
-◇ Test uncertain() started.
-◇ Test newYearNoticeAndUnknownAmount() started.
-◇ Test swipeDuplicatePreservesOriginalAndUndoesBothWays() started.
-◇ Test calendarUsesSeoulWeekdaysAndActualMonthLengths() started.
-◇ Test sameOrigin() started.
-◇ Test duplicateAndUndo() started.
-◇ Test duplicateFoundAfterManualEntry() started.
-◇ Test totalsAndRefunds() started.
-◇ Test dailyTotalsMatchHistoryAtMidnightAndOmitUnconfirmedAndFuture() started.
-◇ Test tossGrid() started.
-◇ Test legacySheetTombstonesDoNotDeleteRows() started.
-◇ Test actualResultsOnly() started.
-◇ Test quizUsesOnlyConfirmedExpensesAndAvoidsTies() started.
-◇ Test deliveryAvoidsRowsForNoiseAndPreservesRefundHistory() started.
-◇ Test calendarCompactLabelsHandleUnitBoundaries() started.
-◇ Test ocrAndPushUseOneGate() started.
-◇ Test swipeProtectsBothSidesOfTransfer() started.
-◇ Test transferStorageCompatibility() started.
-◇ Test multipleCaptureAndUndo() started.
-◇ Test existingShortcutKeepsItsOriginalEditLink() started.
-◇ Test applyingAndReversingRule() started.
-◇ Test documentLinksAreParsedLocally() started.
-◇ Test duplicateDuringReview() started.
-◇ Test invalidRefundRollsBackAll() started.
-◇ Test presetPreservesDuplicateUntilExplicitDecision() started.
-◇ Test highSpendingEvenWithPositiveBalance() started.
-◇ Test refundAloneDoesNotSignalSavings() started.
-◇ Test obsoleteSyncFieldsAreIgnoredOnUpgrade() started.
-◇ Test noGuessingFromTimeOrBankAlone() started.
-◇ Test parsingExamples() started.
-◇ Test cardAndPII() started.
-◇ Test equalPeriodAndFuture() started.
-◇ Test importProtectsLocalEditsDeletesAndLaterArrivals() started.
-◇ Test cardRefundNotIncome() started.
-◇ Test separateDuplicateDoesNotBlockTheOriginalProposal() started.
-◇ Test validateRefundsRegardlessOfSheetSorting() started.
-◇ Test comparableRefundsAndFilters() started.
-◇ Test deliveryScopePreservesMidnightAndDateOnlyMatches() started.
-◇ Test calendarPicksLatestMatchButKeepsExplicitEmptyDay() started.
-◇ Test reviewUncertainDate() started.
-◇ Test presetRejectsMissingStaleAndExcessiveRefunds() started.
-◇ Test proposalExclusionAndUndo() started.
-◇ Test bankRows() started.
-◇ Test undoDoesNotAlterAnExportedSnapshot() started.
+◇ Test recurringDraftRechecksEvidenceAfterEdit() started.
 ◇ Test atomicStaleSelectionAndDoubleTap() started.
-◇ Test calendarShowsTransfersWithoutCountingBothSides() started.
-◇ Test reviewAmbiguous() started.
-◇ Test deliveryExpandsOnlyForLearnedPairing() started.
-◇ Test noExpenseIsNotZeroSpend() started.
-◇ Test swipeOneAndGuardUnresolvedOrStaleRows() started.
-◇ Test photoThenIncomingNotice() started.
-◇ Test proposalsStayLocalThroughEditAndReopen() started.
-◇ Test swipingDuplicateLeavesUnconfirmedPriorLocal() started.
-◇ Test kindPresetsProtectTransfersAndResolveOneSidedQuestions() started.
-◇ Test swipeRequiresHorizontalRelease() started.
-◇ Test trainedAutoAndDisconnect() started.
-◇ Test sourceVocabulary() started.
-◇ Test calendarReflectsDateEditDeletionAndUndo() started.
-◇ Test calendarFiltersUseListExclusionSemantics() started.
-◇ Test lowerSpendingIsNotNecessarilySaving() started.
-◇ Test sameStoreRepeatedPurchases() started.
-◇ Test linkedRefundFollowsFiltersAndProtectsPrincipal() started.
-◇ Test pairApprovalAndUndo() started.
-◇ Test shortMonthAndMissingMonth() started.
-◇ Test boundary() started.
-◇ Test refundPresetChecksParentAndDoesNotOverwriteDraft() started.
-◇ Test namesAndPrompts() started.
-◇ Test savedReviewRepeatedAndEmptyAreDistinct() started.
-◇ Test sourceSpecificSetupExplainsAutomaticInput() started.
-◇ Test kindChoiceOnlyClearsTypeWarnings() started.
-◇ Test timeAndCancelOnSecondLine() started.
+◇ Test interruptedMonthsAndMerchantAndPriceMustMatch() started.
+◇ Test deliveryScopePreservesMidnightAndDateOnlyMatches() started.
+◇ Test legacySheetTombstonesDoNotDeleteRows() started.
+◇ Test newYearNoticeAndUnknownAmount() started.
+◇ Test transferStorageCompatibility() started.
 ◇ Test unknownMerchantAndInternalTransfer() started.
-◇ Test newNotificationDoesNotJoinCurrentReview() started.
-◇ Test oldReceiptsDecodeWithoutInventingCounts() started.
-◇ Test unattributedInputAndMigration() started.
-◇ Test warningOnLowConfidenceAndStrayHeadings() started.
-◇ Test bankWithdrawalAndCardApproval() started.
-◇ Test onlyConfirmedPublicColumnsLeaveTheDevice() started.
-◇ Test activityExpiresAndStaysPerSource() started.
+◇ Test duplicateFoundAfterManualEntry() started.
+◇ Test cardAndPII() started.
+◇ Test pairApprovalAndUndo() started.
+◇ Test linkedRefundFollowsFiltersAndProtectsPrincipal() started.
+◇ Test tossAndIssuerDifferentMerchants() started.
+◇ Test photoThenIncomingNotice() started.
+◇ Test calendarReflectsDateEditDeletionAndUndo() started.
+◇ Test swipeProtectsBothSidesOfTransfer() started.
+◇ Test ocrBackfillAndUncertainDrafts() started.
+◇ Test uncertain() started.
+◇ Test batchClassificationStaysDraftAndReverses() started.
+◇ Test validateRefundsRegardlessOfSheetSorting() started.
+◇ Test malformedSheetsAreRejectedBeforeAnyWrite() started.
+◇ Test presetRechecksPotentialNewDuplicate() started.
+◇ Test cancelOwnership() started.
+◇ Test undoDoesNotAlterAnExportedSnapshot() started.
+◇ Test calendarFiltersUseListExclusionSemantics() started.
+◇ Test highSpendingEvenWithPositiveBalance() started.
+◇ Test separateDuplicateDoesNotBlockTheOriginalProposal() started.
+◇ Test sameValueDifferentDirectionOrDate() started.
 ◇ Test excludeSummaryRows() started.
-◇ Test importPreviewAndReimportAreLocal() started.
-◇ Test ocrAndNoticePairRestore() started.
-◇ Test learnBeforeComparing() started.
-◇ Test periodAndExclusion() started.
-◇ Test ignoreNotices() started.
+◇ Test importProtectsLocalEditsDeletesAndLaterArrivals() started.
+◇ Test boundary() started.
 ◇ Test kindPresetIsDraftUntilSwipeAndSurvivesReload() started.
-✔ Test templateValidation() passed after 0.134 seconds.
-✔ Test typeOnlyQuestionCanAcceptInferredKind() passed after 0.135 seconds.
-✔ Test importedDuplicatesGoToReviewWithoutDoubleCounting() passed after 0.135 seconds.
-✔ Test calendarRefundReducesOnlyRefundDayAcrossYears() passed after 0.135 seconds.
-✔ Test malformedSheetsAreRejectedBeforeAnyWrite() passed after 0.136 seconds.
-✔ Test presetRechecksPotentialNewDuplicate() passed after 0.135 seconds.
-✔ Test identitySurvivesDatabaseRoundTrip() passed after 0.135 seconds.
-✔ Test crossSourceCaptureDuplicate() passed after 0.135 seconds.
-✔ Test batchClassificationStaysDraftAndReverses() passed after 0.135 seconds.
-✔ Test uncertain() passed after 0.135 seconds.
-✔ Test calendarUsesSeoulWeekdaysAndActualMonthLengths() passed after 0.135 seconds.
-✔ Test sameValueDifferentDirectionOrDate() passed after 0.135 seconds.
-✔ Test swipeDuplicatePreservesOriginalAndUndoesBothWays() passed after 0.135 seconds.
-✔ Test newYearNoticeAndUnknownAmount() passed after 0.135 seconds.
-✔ Test duplicateFoundAfterManualEntry() passed after 0.135 seconds.
-✔ Test totalsAndRefunds() passed after 0.135 seconds.
-✔ Test dailyTotalsMatchHistoryAtMidnightAndOmitUnconfirmedAndFuture() passed after 0.135 seconds.
-✔ Test legacySheetTombstonesDoNotDeleteRows() passed after 0.134 seconds.
-✔ Test quizUsesOnlyConfirmedExpensesAndAvoidsTies() passed after 0.134 seconds.
-✔ Test cancelOwnership() passed after 0.136 seconds.
-✔ Test tossBankAndSMSBeforePairing() passed after 0.137 seconds.
-✔ Test sameOrigin() passed after 0.135 seconds.
-✔ Test calendarCompactLabelsHandleUnitBoundaries() passed after 0.135 seconds.
-✔ Test duplicateAndUndo() passed after 0.135 seconds.
-✔ Test ocrAndPushUseOneGate() passed after 0.135 seconds.
-✔ Test deliveryAvoidsRowsForNoiseAndPreservesRefundHistory() passed after 0.135 seconds.
-✔ Test tossAndIssuerDifferentMerchants() passed after 0.135 seconds.
-✔ Test existingShortcutKeepsItsOriginalEditLink() passed after 0.135 seconds.
-✔ Test documentLinksAreParsedLocally() passed after 0.134 seconds.
-✔ Test highSpendingEvenWithPositiveBalance() passed after 0.134 seconds.
-✔ Test refundAloneDoesNotSignalSavings() passed after 0.134 seconds.
-✔ Test obsoleteSyncFieldsAreIgnoredOnUpgrade() passed after 0.134 seconds.
-✔ Test invalidRefundRollsBackAll() passed after 0.134 seconds.
-✔ Test actualResultsOnly() passed after 0.135 seconds.
-✔ Test tossGrid() passed after 0.136 seconds.
-✔ Test duplicateDuringReview() passed after 0.135 seconds.
-✔ Test equalPeriodAndFuture() passed after 0.135 seconds.
-✔ Test presetPreservesDuplicateUntilExplicitDecision() passed after 0.135 seconds.
-✔ Test importProtectsLocalEditsDeletesAndLaterArrivals() passed after 0.134 seconds.
-✔ Test swipeProtectsBothSidesOfTransfer() passed after 0.135 seconds.
-✔ Test comparableRefundsAndFilters() passed after 0.134 seconds.
-✔ Test separateDuplicateDoesNotBlockTheOriginalProposal() passed after 0.135 seconds.
-✔ Test calendarPicksLatestMatchButKeepsExplicitEmptyDay() passed after 0.134 seconds.
-✔ Test applyingAndReversingRule() passed after 0.134 seconds.
-✔ Test validateRefundsRegardlessOfSheetSorting() passed after 0.134 seconds.
-✔ Test cardAndPII() passed after 0.135 seconds.
-✔ Test transferStorageCompatibility() passed after 0.136 seconds.
-✔ Test parsingExamples() passed after 0.134 seconds.
-✔ Test presetRejectsMissingStaleAndExcessiveRefunds() passed after 0.134 seconds.
-✔ Test calendarShowsTransfersWithoutCountingBothSides() passed after 0.134 seconds.
-✔ Test multipleCaptureAndUndo() passed after 0.135 seconds.
-✔ Test ambiguousOrUntrusted() passed after 0.136 seconds.
-✔ Test proposalExclusionAndUndo() passed after 0.134 seconds.
-✔ Test undoDoesNotAlterAnExportedSnapshot() passed after 0.134 seconds.
-✔ Test reviewUncertainDate() passed after 0.134 seconds.
-✔ Test noExpenseIsNotZeroSpend() passed after 0.134 seconds.
-✔ Test atomicStaleSelectionAndDoubleTap() passed after 0.134 seconds.
-✔ Test proposalsStayLocalThroughEditAndReopen() passed after 0.134 seconds.
-✔ Test swipeOneAndGuardUnresolvedOrStaleRows() passed after 0.134 seconds.
-✔ Test cardRefundNotIncome() passed after 0.135 seconds.
-✔ Test swipeRequiresHorizontalRelease() passed after 0.134 seconds.
-✔ Test photoThenIncomingNotice() passed after 0.134 seconds.
-✔ Test swipingDuplicateLeavesUnconfirmedPriorLocal() passed after 0.134 seconds.
-✔ Test calendarReflectsDateEditDeletionAndUndo() passed after 0.134 seconds.
-✔ Test calendarFiltersUseListExclusionSemantics() passed after 0.133 seconds.
-✔ Test deliveryExpandsOnlyForLearnedPairing() passed after 0.134 seconds.
-✔ Test noGuessingFromTimeOrBankAlone() passed after 0.135 seconds.
-✔ Test lowerSpendingIsNotNecessarilySaving() passed after 0.134 seconds.
-✔ Test reviewAmbiguous() passed after 0.134 seconds.
-✔ Test linkedRefundFollowsFiltersAndProtectsPrincipal() passed after 0.133 seconds.
-✔ Test bankRows() passed after 0.134 seconds.
-✔ Test shortMonthAndMissingMonth() passed after 0.133 seconds.
-✔ Test boundary() passed after 0.133 seconds.
-✔ Test namesAndPrompts() passed after 0.133 seconds.
-✔ Test sourceSpecificSetupExplainsAutomaticInput() passed after 0.133 seconds.
-✔ Test refundPresetChecksParentAndDoesNotOverwriteDraft() passed after 0.134 seconds.
-✔ Test kindChoiceOnlyClearsTypeWarnings() passed after 0.133 seconds.
-✔ Test kindPresetsProtectTransfersAndResolveOneSidedQuestions() passed after 0.134 seconds.
-✔ Test sameStoreRepeatedPurchases() passed after 0.134 seconds.
-✔ Test oldReceiptsDecodeWithoutInventingCounts() passed after 0.133 seconds.
-✔ Test pairApprovalAndUndo() passed after 0.133 seconds.
-✔ Test unattributedInputAndMigration() passed after 0.133 seconds.
-✔ Test newNotificationDoesNotJoinCurrentReview() passed after 0.133 seconds.
-✔ Test trainedAutoAndDisconnect() passed after 0.134 seconds.
-✔ Test unknownMerchantAndInternalTransfer() passed after 0.133 seconds.
-✔ Test warningOnLowConfidenceAndStrayHeadings() passed after 0.133 seconds.
-✔ Test timeAndCancelOnSecondLine() passed after 0.133 seconds.
-✔ Test importPreviewAndReimportAreLocal() passed after 0.132 seconds.
-✔ Test savedReviewRepeatedAndEmptyAreDistinct() passed after 0.134 seconds.
-✔ Test ignoreNotices() passed after 0.131 seconds.
-✔ Test periodAndExclusion() passed after 0.132 seconds.
-✔ Test onlyConfirmedPublicColumnsLeaveTheDevice() passed after 0.132 seconds.
-✔ Test learnBeforeComparing() passed after 0.133 seconds.
-✔ Test activityExpiresAndStaysPerSource() passed after 0.134 seconds.
-✔ Test excludeSummaryRows() passed after 0.132 seconds.
-✔ Test bankWithdrawalAndCardApproval() passed after 0.136 seconds.
-✔ Test sourceVocabulary() passed after 0.141 seconds.
-✔ Test kindPresetIsDraftUntilSwipeAndSurvivesReload() passed after 0.142 seconds.
-✔ Test ocrAndNoticePairRestore() passed after 0.142 seconds.
-✔ Test deliveryScopePreservesMidnightAndDateOnlyMatches() passed after 0.151 seconds.
-✔ Test run with 100 tests passed after 0.155 seconds.
+◇ Test deliveryAvoidsRowsForNoiseAndPreservesRefundHistory() started.
+◇ Test kindChoiceOnlyClearsTypeWarnings() started.
+◇ Test quizUsesOnlyConfirmedExpensesAndAvoidsTies() started.
+◇ Test equalPeriodAndFuture() started.
+◇ Test noExpenseIsNotZeroSpend() started.
+◇ Test savedReviewRepeatedAndEmptyAreDistinct() started.
+◇ Test comparableRefundsAndFilters() started.
+◇ Test bankWithdrawalAndCardApproval() started.
+◇ Test declinePersistsLocallyAndUndoRestoresChoice() started.
+◇ Test proposalsStayLocalThroughEditAndReopen() started.
+◇ Test tossBankAndSMSBeforePairing() started.
+◇ Test presetRejectsMissingStaleAndExcessiveRefunds() started.
+◇ Test cardRefundNotIncome() started.
+◇ Test existingShortcutKeepsItsOriginalEditLink() started.
+◇ Test templateValidation() started.
+◇ Test calendarPicksLatestMatchButKeepsExplicitEmptyDay() started.
+◇ Test swipeOneAndGuardUnresolvedOrStaleRows() started.
+◇ Test duplicateAndUndo() started.
+◇ Test ocrAndNoticePairRestore() started.
+◇ Test sameOrigin() started.
+◇ Test timeAndCancelOnSecondLine() started.
+◇ Test onlyConfirmedPublicColumnsLeaveTheDevice() started.
+◇ Test importedDuplicatesGoToReviewWithoutDoubleCounting() started.
+◇ Test calendarShowsTransfersWithoutCountingBothSides() started.
+◇ Test trainedAutoAndDisconnect() started.
+◇ Test calendarUsesSeoulWeekdaysAndActualMonthLengths() started.
+◇ Test identitySurvivesDatabaseRoundTrip() started.
+◇ Test importPreviewAndReimportAreLocal() started.
+◇ Test ignoreNotices() started.
+◇ Test warningOnLowConfidenceAndStrayHeadings() started.
+◇ Test swipeDuplicatePreservesOriginalAndUndoesBothWays() started.
+◇ Test sameStoreRepeatedPurchases() started.
+◇ Test swipeRequiresHorizontalRelease() started.
+◇ Test ocrAndPushUseOneGate() started.
+◇ Test consecutiveMonthsNotDaysOrChargeCount() started.
+◇ Test fullRefundAndStaleDecisionsAreRejected() started.
+◇ Test namesAndPrompts() started.
+◇ Test noGuessingFromTimeOrBankAlone() started.
+◇ Test learnBeforeComparing() started.
+◇ Test presetPreservesDuplicateUntilExplicitDecision() started.
+◇ Test onlyConfirmedEligibleSpendingCanSupplyHistory() started.
+◇ Test deliveryExpandsOnlyForLearnedPairing() started.
+◇ Test refundAloneDoesNotSignalSavings() started.
+◇ Test shortMonthAndMissingMonth() started.
+◇ Test multipleCaptureAndUndo() started.
+◇ Test activityExpiresAndStaysPerSource() started.
+◇ Test tossGrid() started.
+◇ Test periodAndExclusion() started.
+◇ Test actualResultsOnly() started.
+◇ Test calendarCompactLabelsHandleUnitBoundaries() started.
+◇ Test bankRows() started.
+◇ Test dailyTotalsMatchHistoryAtMidnightAndOmitUnconfirmedAndFuture() started.
+◇ Test eligibleDraftSeesOnlyConfirmedEvidenceAndCanOptIn() started.
+◇ Test documentLinksAreParsedLocally() started.
+◇ Test recurringDebitIsOnlyAnOfferAndNeverOverridesAccountPairs() started.
+◇ Test parsingExamples() started.
+◇ Test swipingDuplicateLeavesUnconfirmedPriorLocal() started.
+◇ Test applyingAndReversingRule() started.
+◇ Test sourceSpecificSetupExplainsAutomaticInput() started.
+◇ Test reviewUncertainDate() started.
+◇ Test totalsAndRefunds() started.
+◇ Test groupedDecisionPreservesNetAndCanUndoPartialRefund() started.
+◇ Test oldReceiptsDecodeWithoutInventingCounts() started.
+◇ Test invalidRefundRollsBackAll() started.
+◇ Test sourceVocabulary() started.
+◇ Test unattributedInputAndMigration() started.
+◇ Test duplicateDuringReview() started.
+◇ Test typeOnlyQuestionCanAcceptInferredKind() started.
+◇ Test newNotificationDoesNotJoinCurrentReview() started.
+◇ Test proposalExclusionAndUndo() started.
+◇ Test lowerSpendingIsNotNecessarilySaving() started.
+◇ Test ambiguousOrUntrusted() started.
+◇ Test kindPresetsProtectTransfersAndResolveOneSidedQuestions() started.
+◇ Test reviewAmbiguous() started.
+◇ Test crossSourceCaptureDuplicate() started.
+◇ Test obsoleteSyncFieldsAreIgnoredOnUpgrade() started.
+◇ Test refundPresetChecksParentAndDoesNotOverwriteDraft() started.
+✔ Test calendarRefundReducesOnlyRefundDayAcrossYears() passed after 0.117 seconds.
+✔ Test interruptedMonthsAndMerchantAndPriceMustMatch() passed after 0.117 seconds.
+✔ Test legacySheetTombstonesDoNotDeleteRows() passed after 0.117 seconds.
+✔ Test cardAndPII() passed after 0.117 seconds.
+✔ Test duplicateFoundAfterManualEntry() passed after 0.117 seconds.
+✔ Test recurringDraftRechecksEvidenceAfterEdit() passed after 0.118 seconds.
+✔ Test linkedRefundFollowsFiltersAndProtectsPrincipal() passed after 0.117 seconds.
+✔ Test calendarReflectsDateEditDeletionAndUndo() passed after 0.117 seconds.
+✔ Test newYearNoticeAndUnknownAmount() passed after 0.118 seconds.
+✔ Test unknownMerchantAndInternalTransfer() passed after 0.117 seconds.
+✔ Test ocrBackfillAndUncertainDrafts() passed after 0.117 seconds.
+✔ Test transferStorageCompatibility() passed after 0.118 seconds.
+✔ Test atomicStaleSelectionAndDoubleTap() passed after 0.118 seconds.
+✔ Test pairApprovalAndUndo() passed after 0.118 seconds.
+✔ Test swipeProtectsBothSidesOfTransfer() passed after 0.117 seconds.
+✔ Test uncertain() passed after 0.117 seconds.
+✔ Test batchClassificationStaysDraftAndReverses() passed after 0.117 seconds.
+✔ Test calendarFiltersUseListExclusionSemantics() passed after 0.117 seconds.
+✔ Test validateRefundsRegardlessOfSheetSorting() passed after 0.117 seconds.
+✔ Test photoThenIncomingNotice() passed after 0.118 seconds.
+✔ Test undoDoesNotAlterAnExportedSnapshot() passed after 0.117 seconds.
+✔ Test tossAndIssuerDifferentMerchants() passed after 0.118 seconds.
+✔ Test presetRechecksPotentialNewDuplicate() passed after 0.117 seconds.
+✔ Test boundary() passed after 0.118 seconds.
+✔ Test highSpendingEvenWithPositiveBalance() passed after 0.117 seconds.
+✔ Test malformedSheetsAreRejectedBeforeAnyWrite() passed after 0.117 seconds.
+✔ Test kindChoiceOnlyClearsTypeWarnings() passed after 0.117 seconds.
+✔ Test quizUsesOnlyConfirmedExpensesAndAvoidsTies() passed after 0.117 seconds.
+✔ Test excludeSummaryRows() passed after 0.118 seconds.
+✔ Test deliveryAvoidsRowsForNoiseAndPreservesRefundHistory() passed after 0.118 seconds.
+✔ Test importProtectsLocalEditsDeletesAndLaterArrivals() passed after 0.118 seconds.
+✔ Test noExpenseIsNotZeroSpend() passed after 0.117 seconds.
+✔ Test sameValueDifferentDirectionOrDate() passed after 0.118 seconds.
+✔ Test comparableRefundsAndFilters() passed after 0.117 seconds.
+✔ Test equalPeriodAndFuture() passed after 0.117 seconds.
+✔ Test declinePersistsLocallyAndUndoRestoresChoice() passed after 0.117 seconds.
+✔ Test separateDuplicateDoesNotBlockTheOriginalProposal() passed after 0.118 seconds.
+✔ Test cancelOwnership() passed after 0.118 seconds.
+✔ Test existingShortcutKeepsItsOriginalEditLink() passed after 0.117 seconds.
+✔ Test presetRejectsMissingStaleAndExcessiveRefunds() passed after 0.117 seconds.
+✔ Test calendarPicksLatestMatchButKeepsExplicitEmptyDay() passed after 0.117 seconds.
+✔ Test templateValidation() passed after 0.117 seconds.
+✔ Test proposalsStayLocalThroughEditAndReopen() passed after 0.117 seconds.
+✔ Test swipeOneAndGuardUnresolvedOrStaleRows() passed after 0.117 seconds.
+✔ Test bankWithdrawalAndCardApproval() passed after 0.117 seconds.
+✔ Test onlyConfirmedPublicColumnsLeaveTheDevice() passed after 0.117 seconds.
+✔ Test calendarShowsTransfersWithoutCountingBothSides() passed after 0.117 seconds.
+✔ Test kindPresetIsDraftUntilSwipeAndSurvivesReload() passed after 0.118 seconds.
+✔ Test duplicateAndUndo() passed after 0.117 seconds.
+✔ Test importedDuplicatesGoToReviewWithoutDoubleCounting() passed after 0.117 seconds.
+✔ Test savedReviewRepeatedAndEmptyAreDistinct() passed after 0.118 seconds.
+✔ Test calendarUsesSeoulWeekdaysAndActualMonthLengths() passed after 0.117 seconds.
+✔ Test importPreviewAndReimportAreLocal() passed after 0.117 seconds.
+✔ Test timeAndCancelOnSecondLine() passed after 0.117 seconds.
+✔ Test ignoreNotices() passed after 0.117 seconds.
+✔ Test sameOrigin() passed after 0.117 seconds.
+✔ Test tossBankAndSMSBeforePairing() passed after 0.118 seconds.
+✔ Test cardRefundNotIncome() passed after 0.118 seconds.
+✔ Test swipeRequiresHorizontalRelease() passed after 0.117 seconds.
+✔ Test consecutiveMonthsNotDaysOrChargeCount() passed after 0.117 seconds.
+✔ Test fullRefundAndStaleDecisionsAreRejected() passed after 0.117 seconds.
+✔ Test namesAndPrompts() passed after 0.117 seconds.
+✔ Test swipeDuplicatePreservesOriginalAndUndoesBothWays() passed after 0.117 seconds.
+✔ Test identitySurvivesDatabaseRoundTrip() passed after 0.117 seconds.
+✔ Test ocrAndPushUseOneGate() passed after 0.117 seconds.
+✔ Test warningOnLowConfidenceAndStrayHeadings() passed after 0.117 seconds.
+✔ Test onlyConfirmedEligibleSpendingCanSupplyHistory() passed after 0.117 seconds.
+✔ Test refundAloneDoesNotSignalSavings() passed after 0.117 seconds.
+✔ Test presetPreservesDuplicateUntilExplicitDecision() passed after 0.117 seconds.
+✔ Test shortMonthAndMissingMonth() passed after 0.117 seconds.
+✔ Test sameStoreRepeatedPurchases() passed after 0.117 seconds.
+✔ Test trainedAutoAndDisconnect() passed after 0.117 seconds.
+✔ Test learnBeforeComparing() passed after 0.117 seconds.
+✔ Test periodAndExclusion() passed after 0.117 seconds.
+✔ Test dailyTotalsMatchHistoryAtMidnightAndOmitUnconfirmedAndFuture() passed after 0.116 seconds.
+✔ Test calendarCompactLabelsHandleUnitBoundaries() passed after 0.117 seconds.
+✔ Test eligibleDraftSeesOnlyConfirmedEvidenceAndCanOptIn() passed after 0.118 seconds.
+✔ Test activityExpiresAndStaysPerSource() passed after 0.117 seconds.
+✔ Test documentLinksAreParsedLocally() passed after 0.116 seconds.
+✔ Test deliveryExpandsOnlyForLearnedPairing() passed after 0.117 seconds.
+✔ Test applyingAndReversingRule() passed after 0.116 seconds.
+✔ Test recurringDebitIsOnlyAnOfferAndNeverOverridesAccountPairs() passed after 0.119 seconds.
+✔ Test sourceSpecificSetupExplainsAutomaticInput() passed after 0.115 seconds.
+✔ Test multipleCaptureAndUndo() passed after 0.117 seconds.
+✔ Test swipingDuplicateLeavesUnconfirmedPriorLocal() passed after 0.116 seconds.
+✔ Test parsingExamples() passed after 0.116 seconds.
+✔ Test oldReceiptsDecodeWithoutInventingCounts() passed after 0.115 seconds.
+✔ Test actualResultsOnly() passed after 0.117 seconds.
+✔ Test groupedDecisionPreservesNetAndCanUndoPartialRefund() passed after 0.115 seconds.
+✔ Test ocrAndNoticePairRestore() passed after 0.118 seconds.
+✔ Test reviewUncertainDate() passed after 0.115 seconds.
+✔ Test typeOnlyQuestionCanAcceptInferredKind() passed after 0.115 seconds.
+✔ Test totalsAndRefunds() passed after 0.115 seconds.
+✔ Test tossGrid() passed after 0.117 seconds.
+✔ Test duplicateDuringReview() passed after 0.115 seconds.
+✔ Test noGuessingFromTimeOrBankAlone() passed after 0.117 seconds.
+✔ Test invalidRefundRollsBackAll() passed after 0.115 seconds.
+✔ Test lowerSpendingIsNotNecessarilySaving() passed after 0.115 seconds.
+✔ Test unattributedInputAndMigration() passed after 0.115 seconds.
+✔ Test newNotificationDoesNotJoinCurrentReview() passed after 0.115 seconds.
+✔ Test bankRows() passed after 0.117 seconds.
+✔ Test proposalExclusionAndUndo() passed after 0.115 seconds.
+✔ Test obsoleteSyncFieldsAreIgnoredOnUpgrade() passed after 0.115 seconds.
+✔ Test kindPresetsProtectTransfersAndResolveOneSidedQuestions() passed after 0.115 seconds.
+✔ Test crossSourceCaptureDuplicate() passed after 0.115 seconds.
+✔ Test refundPresetChecksParentAndDoesNotOverwriteDraft() passed after 0.115 seconds.
+✔ Test sourceVocabulary() passed after 0.122 seconds.
+✔ Test reviewAmbiguous() passed after 0.125 seconds.
+✔ Test ambiguousOrUntrusted() passed after 0.131 seconds.
+✔ Test deliveryScopePreservesMidnightAndDateOnlyMatches() passed after 0.140 seconds.
+✔ Test run with 110 tests passed after 0.141 seconds.
 Chagok/Info.plist: OK
 Chagok.xcodeproj/project.pbxproj: OK
-OK: 123 project objects, 38 Swift files, 3 targets, 2 direct packages
+OK: 129 project objects, 41 Swift files, 3 targets, 2 direct packages
 OK: 9 rabbit scenes and 16 distinct category/type illustrations
 OK: 3 RGB app icons, 1024 x 1024, no alpha channel
 OK: Google SDK imports limited to manual transfer service

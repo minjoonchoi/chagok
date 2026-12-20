@@ -131,6 +131,42 @@ import XCTest
         app.buttons["실행 취소"].tap()
         XCTAssertTrue(review.waitForExistence(timeout: 4))
     }
+    func testRecurringChoiceStaysInDraft() {
+        let app = launch(["-fixtures", "-recurring"])
+        let link = app.buttons["reviewLink"]
+        XCTAssertTrue(link.waitForExistence(timeout: 6))
+        link.tap()
+        let choice = app.buttons["recurringChoice"]
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        capture("24-recurring-draft")
+        choice.tap()
+        let picked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: choice)
+        wait(for: [picked], timeout: 5)
+        XCTAssertTrue(app.staticTexts["남은 제안 1건"].exists)
+        app.buttons["toggleReviewMode"].tap()
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        XCTAssertTrue(choice.isSelected)
+    }
+
+    func testRecurringHistoryAndUndo() {
+        let app = launch(["-fixtures", "-recurring"])
+        let link = app.buttons["recurringReview"]
+        XCTAssertTrue(link.waitForExistence(timeout: 6))
+        link.tap()
+        let accept = app.buttons["acceptRecurring"]
+        XCTAssertTrue(accept.waitForExistence(timeout: 5))
+        XCTAssertTrue(accept.label.contains("2건"))
+        capture("25-recurring-history")
+        accept.tap()
+        let undo = app.buttons["실행 취소"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertFalse(accept.exists)
+        undo.tap()
+        XCTAssertTrue(accept.waitForExistence(timeout: 5))
+        app.buttons["declineRecurring"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["recurringDone"].waitForExistence(timeout: 5))
+    }
+
     func testPresetChangesDraftWithoutEditor() {
         let app = launch(["-fixtures", "-proposals"])
         XCTAssertTrue(app.buttons["reviewLink"].waitForExistence(timeout: 6))

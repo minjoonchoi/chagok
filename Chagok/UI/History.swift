@@ -33,6 +33,14 @@ struct HistoryView: View {
                                 .font(.subheadline.weight(.medium)).foregroundStyle(theme.ink)
                         }.accessibilityIdentifier("reviewLink")
                     }
+                    if !searching && !state.filter.active && !state.recurring.suggestions.isEmpty {
+                        NavigationLink {
+                            RecurringView()
+                        } label: {
+                            Label("정기결제 제안 \(state.recurring.suggestions.count)개", systemImage: "repeat")
+                                .font(.subheadline.weight(.medium)).foregroundStyle(theme.ink)
+                        }.accessibilityIdentifier("recurringReview")
+                    }
                     if state.filter.active || (searching && !calendarMode) {
                         HStack {
                             let sum = Totals(displayed, include: state.filter.excluded == true)

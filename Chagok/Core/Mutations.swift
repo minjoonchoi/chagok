@@ -107,6 +107,16 @@ extension Ledger {
 
     mutating func edit(_ row: Entry, remember: Bool = false) throws -> Reversal {
         let previous = self
+        var row = row
+        if let old = item(row.id) {
+            if old.kind == .expense && row.kind != .expense { row.fixed = false }
+            if old.key != row.key || old.amount != row.amount || old.kind != row.kind
+                || Seoul.month(old.date) != Seoul.month(row.date) || row.fixed {
+                row.recurringDeclined = nil
+            } else if old.fixed && !row.fixed {
+                row.recurringDeclined = true
+            }
+        }
         try put(row, remember: remember)
         let changes = rows.indices.filter { $0 >= previous.rows.count || previous.rows[$0] != rows[$0] }
         return Reversal(

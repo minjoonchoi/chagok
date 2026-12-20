@@ -168,6 +168,14 @@ actor Store {
         static func demo() throws -> Ledger {
             var book = Ledger()
             let now = Date()
+            if ProcessInfo.processInfo.arguments.contains("-recurring") {
+                for offset in [-2, -1] {
+                    try book.put(Entry(author: book.prefs.author, date: Seoul.offset(now, offset),
+                        amount: 12900, merchant: "달빛음악", category: "구독"))
+                }
+                _ = try book.receive(Notice(title: "달빛음악", body: "카드 승인 12,900원", source: "토스", time: now))
+                return book
+            }
             if ProcessInfo.processInfo.arguments.contains("-proposals") {
                 _ = try book.receive(Notice(title: "봄식당", body: "승인 12,500원", source: "카드", time: now))
                 _ = try book.receive(Notice(title: "오후 커피", body: "결제 4,800원", source: "거래 문자", time: now))

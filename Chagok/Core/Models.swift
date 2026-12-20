@@ -67,6 +67,7 @@ struct Entry: Identifiable, Equatable, Codable, Sendable {
     var distinctFrom: Set<UUID>?
     var eventKey: String?
     var fixed = false
+    var recurringDeclined: Bool?
     var excluded = false
     var review: Review = .ready
     var revision = 1
