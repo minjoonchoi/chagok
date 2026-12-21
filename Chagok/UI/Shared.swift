@@ -223,45 +223,41 @@ struct LedgerSummary: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var help = false
     var body: some View {
-        Button {
-            help = true
-        } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                ViewThatFits(in: .horizontal) {
-                    if !typeSize.isAccessibilitySize {
-                        HStack(spacing: 4) {
-                            headline.fixedSize(horizontal: true, vertical: true)
-                            Spacer(minLength: 0)
-                            Group {
-                                if state.book.rows.isEmpty {
-                                    SceneRabbit(scene: .welcome)
-                                } else {
-                                    PocketRabbit(trigger: totals.spend, mood: pulse.mood)
-                                }
-                            }.frame(width: 92, height: 82)
-                        }
+        VStack(alignment: .leading, spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                if !typeSize.isAccessibilitySize {
+                    HStack(spacing: 4) {
+                        headline.fixedSize(horizontal: true, vertical: true)
+                        Spacer(minLength: 0)
+                        FriendButton {
+                            if state.book.rows.isEmpty {
+                                SceneFriend(scene: .welcome)
+                            } else {
+                                PocketFriend(trigger: totals.spend, mood: pulse.mood)
+                            }
+                        }.frame(width: 92, height: 82)
                     }
-                    headline.fixedSize(horizontal: false, vertical: true)
                 }
-                Text(pulse.comparison).font(.subheadline.weight(.semibold)).foregroundStyle(theme.ink)
-                    .monospacedDigit()
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 14) { figures }.fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading) { figures }
-                }.font(.subheadline).monospacedDigit().foregroundStyle(.primary.opacity(0.8))
-                if let limit = state.book.prefs.budgets[state.key] {
-                    let delta = limit - totals.spend
-                    Text(delta >= 0 ? "예산 " + delta.won + " 남음" : "예산 " + (-delta).won + " 초과")
-                        .font(.subheadline.bold()).foregroundStyle(theme.ink)
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16).padding(.vertical, 12)
-                .background(
-                    LinearGradient(
-                        colors: [theme.wash, theme.wash.opacity(0.56)], startPoint: .topLeading,
-                        endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 24, style: .continuous)
-                )
-        }.buttonStyle(.plain)
+                headline.fixedSize(horizontal: false, vertical: true)
+            }
+            Text(pulse.comparison).font(.subheadline.weight(.semibold)).foregroundStyle(theme.ink)
+                .monospacedDigit()
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) { figures }.fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading) { figures }
+            }.font(.subheadline).monospacedDigit().foregroundStyle(.primary.opacity(0.8))
+            if let limit = state.book.prefs.budgets[state.key] {
+                let delta = limit - totals.spend
+                Text(delta >= 0 ? "예산 " + delta.won + " 남음" : "예산 " + (-delta).won + " 초과")
+                    .font(.subheadline.bold()).foregroundStyle(theme.ink)
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .background(
+                LinearGradient(
+                    colors: [theme.wash, theme.wash.opacity(0.56)], startPoint: .topLeading,
+                    endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+            )
             .alert("순지출 계산 기준", isPresented: $help) {
                 Button("닫기", role: .cancel) {}
             } message: {
@@ -271,16 +267,22 @@ struct LedgerSummary: View {
             }
     }
     private var headline: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 4) {
-                Text((state.month == Seoul.month(Date()) ? "이번 달" : Seoul.text(state.month, "M월")) + " 쓴 돈")
-                Image(systemName: "info.circle").accessibilityHidden(true)
-            }.font(.subheadline.weight(.medium)).foregroundStyle(theme.ink)
-            Text(totals.spend.won).font(.largeTitle.bold()).monospacedDigit()
-                .contentTransition(reduced ? .identity : .numericText(value: Double(totals.spend)))
-                .animation(reduced ? nil : .smooth(duration: 0.28), value: totals.spend)
-                .accessibilityIdentifier("total")
-        }
+        Button {
+            help = true
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 4) {
+                    Text(
+                        (state.month == Seoul.month(Date()) ? "이번 달" : Seoul.text(state.month, "M월")) + " 쓴 돈"
+                    )
+                    Image(systemName: "info.circle").accessibilityHidden(true)
+                }.font(.subheadline.weight(.medium)).foregroundStyle(theme.ink)
+                Text(totals.spend.won).font(.largeTitle.bold()).monospacedDigit()
+                    .contentTransition(reduced ? .identity : .numericText(value: Double(totals.spend)))
+                    .animation(reduced ? nil : .smooth(duration: 0.28), value: totals.spend)
+                    .accessibilityIdentifier("total")
+            }
+        }.buttonStyle(.plain).accessibilityHint("순지출 계산 기준 보기")
     }
     @ViewBuilder var figures: some View {
         if totals.income > 0 {

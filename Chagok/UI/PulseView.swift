@@ -10,7 +10,7 @@ struct QuizView: View {
             if let answer {
                 HStack {
                     if quiz.correct(answer) {
-                        SceneRabbit(scene: .complete).frame(width: 52, height: 48)
+                        SceneFriend(scene: .complete).frame(width: 52, height: 48)
                     }
                     Text(quiz.correct(answer) ? "정답이에요!" : "함께 확인해 봐요").font(.subheadline.bold())
                 }
@@ -61,7 +61,8 @@ struct PulseView: View {
                             .subheadline.weight(.medium))
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                PocketRabbit(trigger: pulse.totals.spend, mood: pulse.mood).frame(width: 102, height: 98)
+                FriendButton { PocketFriend(trigger: pulse.totals.spend, mood: pulse.mood) }.frame(
+                    width: 102, height: 98)
             }
             if let average = pulse.average, pulse.delta != nil {
                 let high = max(average, pulse.totals.spend)

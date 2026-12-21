@@ -39,13 +39,106 @@ extension EnvironmentValues {
     @Entry var chagokTheme: ChagokTheme = .peach
 }
 
-struct PocketRabbit: View {
+enum LedgerFriend: String, CaseIterable, Identifiable {
+    case rabbit = "Rabbit"
+    case dog = "Dog"
+    case cat = "Cat"
+    case ant = "Ant"
+
+    static let storageKey = "chagok.friend"
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .rabbit: "토끼"
+        case .dog: "강아지"
+        case .cat: "고양이"
+        case .ant: "개미"
+        }
+    }
+    func asset(_ pose: String) -> String { rawValue + "-" + pose }
+}
+
+struct FriendChoices: View {
+    @AppStorage(LedgerFriend.storageKey) private var friend = LedgerFriend.rabbit
+    @Environment(\.chagokTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var type
+    var onSelect: () -> Void = {}
+
+    var body: some View {
+        let column = GridItem(.flexible(), spacing: 12)
+        LazyVGrid(columns: Array(repeating: column, count: type.isAccessibilitySize ? 1 : 2), spacing: 12) {
+            ForEach(LedgerFriend.allCases) { item in
+                let selected = item == friend
+                Button {
+                    friend = item
+                    onSelect()
+                } label: {
+                    VStack(spacing: 6) {
+                        Image(decorative: item.asset("saving")).resizable().scaledToFit().frame(height: 88)
+                        Text(item.title).font(.headline)
+                    }
+                    .padding(.vertical, 12).frame(maxWidth: .infinity)
+                    .foregroundStyle(selected ? theme.ink : Color.primary)
+                    .background(
+                        selected ? theme.wash : Color(uiColor: .secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 20)
+                    )
+                    .overlay {
+                        if selected {
+                            RoundedRectangle(cornerRadius: 20).strokeBorder(theme.ink, lineWidth: 2)
+                        }
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        if selected {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.ink).padding(8)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("friend-" + item.id)
+            }
+        }
+    }
+}
+
+struct FriendButton<Content: View>: View {
+    @AppStorage(LedgerFriend.storageKey) private var friend = LedgerFriend.rabbit
+    @Environment(\.chagokTheme) private var theme
+    @State private var choosing = false
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        Button {
+            choosing = true
+        } label: {
+            content().frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "pencil").font(.caption.bold()).padding(5)
+                        .background(.regularMaterial, in: Circle()).foregroundStyle(theme.ink)
+                }
+        }.buttonStyle(.plain).accessibilityLabel("캐릭터 선택").accessibilityValue(friend.title)
+            .accessibilityIdentifier("friendPicker")
+            .sheet(isPresented: $choosing) {
+                NavigationStack {
+                    ScrollView { FriendChoices { choosing = false }.padding() }
+                        .background(Color(uiColor: .systemGroupedBackground))
+                        .navigationTitle("함께할 친구 선택").navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("닫기") { choosing = false } }
+                        }
+                }.presentationDetents([.medium, .large])
+            }
+    }
+}
+
+struct PocketFriend: View {
+    @AppStorage(LedgerFriend.storageKey) private var friend = LedgerFriend.rabbit
     @Environment(\.accessibilityReduceMotion) private var reduced
     var trigger: Int64
     var mood: SpendingPulse.Mood = .steady
     var body: some View {
-        Image("Rabbit-" + mood.rawValue).renderingMode(.original).resizable().scaledToFit()
-            .phaseAnimator([0, 1, 2], trigger: "\(mood.rawValue)-\(trigger)") { view, phase in
+        Image(friend.asset(mood.rawValue)).renderingMode(.original).resizable().scaledToFit()
+            .phaseAnimator([0, 1, 2], trigger: "\(friend.id)-\(mood.rawValue)-\(trigger)") { view, phase in
                 let up = phase == 1 && !reduced
                 view.offset(y: up ? (mood == .saving ? -6 : -2) : 0)
                     .rotationEffect(.degrees(up ? (mood == .watching ? 5 : -4) : 0))
@@ -55,23 +148,24 @@ struct PocketRabbit: View {
             .accessibilityHidden(true).allowsHitTesting(false)
     }
 }
-enum RabbitScene: String, CaseIterable {
-    case welcome = "Rabbit-Welcome"
-    case shortcut = "Rabbit-Shortcut"
-    case capture = "Rabbit-Capture"
-    case recorded = "Rabbit-Recorded"
-    case complete = "Rabbit-Complete"
+enum FriendScene: String, CaseIterable {
+    case welcome = "Welcome"
+    case shortcut = "Shortcut"
+    case capture = "Capture"
+    case recorded = "Recorded"
+    case complete = "Complete"
 }
 
-struct SceneRabbit: View {
-    let scene: RabbitScene
+struct SceneFriend: View {
+    @AppStorage(LedgerFriend.storageKey) private var friend = LedgerFriend.rabbit
+    let scene: FriendScene
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var appeared = false
 
     var body: some View {
         let reward = scene == .recorded || scene == .complete
         let spring = reward && !reduced && !appeared
-        Image(decorative: scene.rawValue).renderingMode(.original).resizable().scaledToFit()
+        Image(decorative: friend.asset(scene.rawValue)).renderingMode(.original).resizable().scaledToFit()
             .scaleEffect(spring ? 0.76 : 1, anchor: .bottom)
             .rotationEffect(.degrees(spring ? -8 : 0))
             .onAppear {
@@ -121,7 +215,7 @@ struct ThemePicker: View {
                     Text(selected.title).font(.title3.bold())
                 }
                 Spacer()
-                PocketRabbit(trigger: Int64(ChagokTheme.allCases.firstIndex(of: selected) ?? 0)).frame(
+                PocketFriend(trigger: Int64(ChagokTheme.allCases.firstIndex(of: selected) ?? 0)).frame(
                     width: 84, height: 80)
             }.listRowBackground(selected.wash)
             Section("테마") {
@@ -140,6 +234,9 @@ struct ThemePicker: View {
                         selected == theme ? .isSelected : [])
                 }
             }
-        }.navigationTitle("테마").navigationBarTitleDisplayMode(.inline)
+            Section("함께할 친구") {
+                FriendChoices().listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            }
+        }.navigationTitle("캐릭터와 테마").navigationBarTitleDisplayMode(.inline)
     }
 }

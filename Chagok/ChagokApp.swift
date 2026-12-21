@@ -118,7 +118,7 @@ struct RootView: View {
                 HStack {
                     if !typeSize.isAccessibilitySize {
                         if info.recorded {
-                            SceneRabbit(scene: .recorded).frame(width: 42, height: 40).id(info.id)
+                            SceneFriend(scene: .recorded).frame(width: 42, height: 40).id(info.id)
                         } else {
                             Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.ink)
                                 .accessibilityHidden(true)

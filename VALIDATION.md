@@ -2,6 +2,12 @@
 
 2026년 12월 21일 · Debian 13 x86_64 · Swift 6.1.2
 
+## 캐릭터 선택
+
+- 동물 4종에 소비 상태 4가지, 안내 및 완료 장면 5가지가 모두 있는지 확인한다. SVG 형식과 각 에셋의 카탈로그 설정을 검사한다.
+- iOS에서 compiledIllustrationsLoadFromAppBundle로 컴파일된 캐릭터 36개와 거래 아이콘 16개를 로드한다. testFriendSelectionPersists로 네 동물 선택과 재실행 후 유지를 확인한다. 두 테스트 모두 Xcode에서 실행해야 한다.
+- 작은 iPhone과 접근성 글자 크기에서 내역 상단의 금액과 캐릭터가 각자 계산 기준 및 동물 선택을 열고, 설정에서도 동물을 바꿀 수 있는지 확인한다.
+
 ## 2.3 · 빌드 17
 
 - 공통 테스트 20건을 추가했다. 출처 3개를 한 건으로 확정하고 되돌리는 과정, 검토 중 새 알림·환불 도착, 반복 수정과 규칙 동의, 정산 근거, 잘못된 변경 요청 거부, 통계 제외·고정비 일괄 편집을 검증한다.
@@ -32,8 +38,8 @@
 | 공통 모듈 릴리스 빌드 및 테스트 | swift test -c release -j 4 | 같은 164건 통과 |
 | 공통 로직 타입 검사 | swiftc -typecheck -swift-version 5 -strict-concurrency=targeted Chagok/Core/*.swift | 통과 |
 | 앱·테스트 Swift 구문 검사 | swiftc -frontend -parse | 통과. Apple 프레임워크 타입 검사와 링크는 제외 |
-| 프로젝트와 plist | plutil 및 Scripts/check_project.py | 3개 타깃, Swift 파일 56개, 직접 패키지 2개, 프로젝트 객체 159개, 토끼 SVG 9개, 거래 SVG 16개, 앱 아이콘 PNG 3개 확인 |
-| iOS 27 앱 빌드, SwiftData 6건, Vision 1건, XCUITest 21건, 실화면 캡처 | Scripts/verify-ios.sh | 미실행. 실행 전 확인에서 xcodebuild와 xcrun을 찾지 못해 종료 코드 69 반환 |
+| 프로젝트와 plist | plutil 및 Scripts/check_project.py | 3개 타깃, Swift 파일 56개, 직접 패키지 2개, 프로젝트 객체 159개, 동물 4종 SVG 36개, 거래 SVG 16개, 앱 아이콘 PNG 3개 확인 |
+| iOS 27 앱 빌드, SwiftData 6건, Vision 1건, XCUITest 22건, 실화면 캡처 | Scripts/verify-ios.sh | 미실행. 실행 전 확인에서 xcodebuild와 xcrun을 찾지 못해 종료 코드 69 반환 |
 | Google 실계정과 실기기 알림 | 기기 점검표 | 미실행. iPhone과 테스트 계정이 필요함 |
 
 디버그 로그는 [swift-debug.txt](Evidence/swift-debug.txt), 릴리스 로그는 [swift-release.txt](Evidence/swift-release.txt)에 있다. 로그 앞부분의 XCTest 0건은 Linux에서 별도로 실행되는 XCTest 러너의 결과다. Swift Testing 집계는 각 로그의 “Test run with” 행에 있다.

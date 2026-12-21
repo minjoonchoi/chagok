@@ -9,8 +9,10 @@
             CategoryStamp.asset(for: $0)
         }
         #expect(Set(stamps).count == 16)
-        let moods = ["learning", "saving", "steady", "watching"].map { "Rabbit-" + $0 }
-        for name in stamps + moods + RabbitScene.allCases.map(\.rawValue) {
+        let poses = ["learning", "saving", "steady", "watching"] + FriendScene.allCases.map(\.rawValue)
+        let assets = LedgerFriend.allCases.flatMap { friend in poses.map {friend.asset($0)} }
+        #expect(Set(assets).count == 36)
+        for name in stamps + assets {
             let image = UIImage(named: name)
             #expect(image != nil, "Cannot load \(name) from the compiled asset catalog")
         }

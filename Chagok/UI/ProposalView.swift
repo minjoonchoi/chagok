@@ -65,14 +65,14 @@ struct InboxView: View {
                     }
                     if items.isEmpty {
                         VStack(spacing: 10) {
-                            SceneRabbit(scene: .complete).frame(width: 96, height: 90)
+                            SceneFriend(scene: .complete).frame(width: 96, height: 90)
                             Text("차곡이와 함께 정리 끝!").font(.headline)
                             Button("돌아가기") { dismiss() }.buttonStyle(.bordered)
                         }.frame(maxWidth: .infinity).padding(.vertical)
                     } else {
                         Section {
                             HStack(spacing: 12) {
-                                PocketRabbit(
+                                PocketFriend(
                                     trigger: Int64(ready.count), mood: check.isEmpty ? .steady : .learning
                                 )
                                 .frame(width: 68, height: 64)
@@ -194,7 +194,7 @@ struct InboxView: View {
                                     ids.contains($0.id) && !$0.shadow && ($0.deleted || $0.confirmed)
                                 }.count
                             HStack(spacing: 12) {
-                                PocketRabbit(trigger: Int64(count), mood: .learning).frame(
+                                PocketFriend(trigger: Int64(count), mood: .learning).frame(
                                     width: 68, height: 62)
                                 VStack(alignment: .leading, spacing: 7) {
                                     Text("남은 제안 \(count)건").font(.headline)
@@ -223,9 +223,9 @@ struct InboxView: View {
                         } else {
                             Group {
                                 if items.isEmpty {
-                                    SceneRabbit(scene: .complete)
+                                    SceneFriend(scene: .complete)
                                 } else {
-                                    PocketRabbit(trigger: 0, mood: .learning)
+                                    PocketFriend(trigger: 0, mood: .learning)
                                 }
                             }.frame(width: 125, height: 118)
                             Text(items.isEmpty ? "차곡이와 함께 정리 끝!" : "미룬 제안 \(items.count)건이 남았어요").font(

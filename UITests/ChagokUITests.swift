@@ -13,6 +13,32 @@ import XCTest
         attachment.lifetime = .keepAlways
         add(attachment)
     }
+    func testFriendSelectionPersists() {
+        let app = launch(["-fixtures"])
+        let picker = app.buttons["friendPicker"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 6))
+        let original = picker.value as? String
+        let friends = ["토끼":"Rabbit","강아지":"Dog","고양이":"Cat","개미":"Ant"]
+        defer {
+            if let original, let key=friends[original], picker.isHittable {
+                picker.tap()
+                app.buttons["friend-"+key].tap()
+            }
+        }
+        for (title,key) in friends {
+            picker.tap()
+            let item = app.buttons["friend-"+key]
+            XCTAssertTrue(item.waitForExistence(timeout:4))
+            item.tap()
+            XCTAssertTrue(item.waitForNonExistence(timeout:4))
+            XCTAssertEqual(picker.value as? String,title)
+        }
+        let last = picker.value as? String
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(picker.waitForExistence(timeout:6))
+        XCTAssertEqual(picker.value as? String,last)
+    }
     func testOneLineNeedsSave() {
         let app = launch()
         XCTAssertTrue(app.buttons["add"].waitForExistence(timeout: 6))

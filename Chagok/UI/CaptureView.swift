@@ -38,7 +38,7 @@ struct CaptureView: View {
                         ) {
                             HStack(spacing: 12) {
                                 if !typeSize.isAccessibilitySize {
-                                    SceneRabbit(scene: .capture).frame(width: 60, height: 56)
+                                    SceneFriend(scene: .capture).frame(width: 60, height: 56)
                                 }
                                 Text("거래 내역 캡처 선택")
                             }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

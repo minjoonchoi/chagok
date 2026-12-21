@@ -34,7 +34,7 @@ struct SetupView: View {
             Section {
                 HStack(spacing: 10) {
                     if !progress.hasAttempt && !typeSize.isAccessibilitySize {
-                        SceneRabbit(scene: .shortcut).frame(width: 56, height: 52)
+                        SceneFriend(scene: .shortcut).frame(width: 56, height: 52)
                     }
                     Picker("기록할 곳", selection: $selection) {
                         ForEach(ShortcutSource.allCases) { Text($0.rawValue).tag($0.rawValue) }

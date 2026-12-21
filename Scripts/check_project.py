@@ -31,10 +31,11 @@ labels.update(re.findall(r'case (?!expense )\w+ = "(.+?)"', kind))
 stamps = dict(re.findall(r'case "(.+?)": "(Stamp-\w+)"', style))
 stamps["미분류"] = re.search(r'default: "(Stamp-\w+)"', style)[1]
 assert set(stamps) == labels and len(set(stamps.values())) == len(labels) == 16
-scenes = set(re.findall(r'case \w+ = "(Rabbit-\w+)"', style))
-moods = {"Rabbit-" + m for m in ("learning", "saving", "steady", "watching")}
-assert len(scenes) == 5
-names = scenes | moods | set(stamps.values())
+friends = set(re.findall(r'case \w+ = "(Rabbit|Cat|Dog|Ant)"',style))
+scenes = set(re.findall(r'case \w+ = "(\w+)"',style.split("enum FriendScene:",1)[1].split("}",1)[0]))
+moods = {"learning","saving","steady","watching"}
+assert len(scenes) == 5 and len(friends) == 4
+names = {friend+"-"+pose for friend in friends for pose in scenes | moods} | set(stamps.values())
 assert {f.stem for f in catalog.glob("*.imageset")} == names
 for name in names:
     folder = catalog / (name + ".imageset")
@@ -46,7 +47,7 @@ for name in names:
     assert svg.tag == "{http://www.w3.org/2000/svg}svg"
     assert svg.get("viewBox") == ("0 0 64 64" if name.startswith("Stamp-") else "0 0 180 164")
     assert all(node.tag.split("}")[-1] in {"svg","g","path","rect","ellipse","circle"} for node in svg.iter())
-print("OK: 9 rabbit scenes and 16 distinct category/type illustrations")
+print("OK: 36 character illustrations and 16 distinct category/type illustrations")
 
 assert pbx.count('ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";') == 2
 icons = catalog / "AppIcon.appiconset"

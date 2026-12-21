@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SettingsView: View {
+    @AppStorage(LedgerFriend.storageKey) private var friend = LedgerFriend.rabbit
     @Environment(\.chagokTheme) private var theme
     @Environment(Wallet.self) private var state
     var body: some View {
@@ -9,9 +10,9 @@ struct SettingsView: View {
                 ThemePicker()
             } label: {
                 HStack {
-                    Label("테마", systemImage: "paintpalette")
+                    Label("캐릭터와 테마", systemImage: "paintpalette")
                     Spacer()
-                    Text(theme.title).foregroundStyle(.secondary)
+                    Text(friend.title + " · " + theme.title).foregroundStyle(.secondary)
                 }
             }.accessibilityIdentifier("themePicker")
             NavigationLink {
@@ -91,7 +92,9 @@ struct GoogleView: View {
                         summary(archive.rows)
                         Text("거래 일시, 유형, 금액, 사용처, 분류, 결제수단 별칭, 고정비·통계 제외 여부, 거래·작성자·원거래 ID와 버전을 내보내요.").font(
                             .footnote)
-                        Text("영수증은 결제 한 건으로 내보내요. 품목별 분류, 미확정 제안, 메모, 계좌 등록 정보, 설정은 이 기기에만 남아요. 내보낸 문서는 이후 장부를 수정해도 바뀌지 않아요.").font(
+                        Text(
+                            "영수증은 결제 한 건으로 내보내요. 품목별 분류, 미확정 제안, 메모, 계좌 등록 정보, 설정은 이 기기에만 남아요. 내보낸 문서는 이후 장부를 수정해도 바뀌지 않아요."
+                        ).font(
                             .footnote)
                         if archive.rows.count > SheetArchive.limit {
                             Text(TransferError.limit.localizedDescription)
