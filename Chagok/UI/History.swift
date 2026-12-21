@@ -5,6 +5,8 @@ struct HistoryView: View {
     @AppStorage("haru.setup.attempts") private var attempts = Data()
     @Environment(\.chagokTheme) private var theme
     @State private var searching = false
+    @State private var interpreting = false
+    @State private var queryError = false
     @State private var calendarMode = false
     var body: some View {
         @Bindable var model = state
@@ -33,15 +35,37 @@ struct HistoryView: View {
                                 .font(.subheadline.weight(.medium)).foregroundStyle(theme.ink)
                         }.accessibilityIdentifier("reviewLink")
                     }
-                    if !searching && !state.filter.active && !state.recurring.suggestions.isEmpty {
+                    if !searching && !state.filter.active
+                        && (!state.recurring.suggestions.isEmpty || !state.variableBills.isEmpty)
+                    {
                         NavigationLink {
                             RecurringView()
                         } label: {
-                            Label("정기결제 제안 \(state.recurring.suggestions.count)개", systemImage: "repeat")
-                                .font(.subheadline.weight(.medium)).foregroundStyle(theme.ink)
+                            Label(
+                                "정기결제 제안 \(state.recurring.suggestions.count + state.variableBills.count)개",
+                                systemImage: "repeat"
+                            )
+                            .font(.subheadline.weight(.medium)).foregroundStyle(theme.ink)
                         }.accessibilityIdentifier("recurringReview")
                     }
                     if state.filter.active || (searching && !calendarMode) {
+                        if !state.filter.query.isEmpty {
+                            Button {
+                                applyWords()
+                            } label: {
+                                Label(
+                                    interpreting ? "조건 확인 중…" : "문장으로 검색", systemImage: "text.magnifyingglass"
+                                )
+                                .frame(minHeight: 44)
+                            }.disabled(interpreting).accessibilityIdentifier("interpretSearch")
+                        }
+                        if queryError {
+                            Text("조건을 읽지 못했어요. ‘지난달 주말 식비’처럼 입력해 보세요.").font(.footnote)
+                        }
+                        if !state.filter.labels.isEmpty {
+                            Text(state.filter.labels.joined(separator: " · ")).font(.footnote)
+                                .accessibilityIdentifier("activeConditions")
+                        }
                         HStack {
                             let sum = Totals(displayed, include: state.filter.excluded == true)
                             VStack(alignment: .leading) {
@@ -93,6 +117,7 @@ struct HistoryView: View {
             }
             .listStyle(.plain)
             .onChange(of: state.filter) {
+                queryError = false
                 if state.filter.active { state.calendarDay = nil }
             }
             .onChange(of: state.month) {
@@ -125,6 +150,19 @@ struct HistoryView: View {
                         Text("통계 포함").tag(Optional(false))
                         Text("통계 제외").tag(Optional(true))
                     }
+                    Toggle("주말만", isOn: $model.filter.weekendOnly)
+                    Toggle("배달만", isOn: $model.filter.deliveryOnly)
+                    Toggle("식대 표시 제외", isOn: $model.filter.omitMealAllowance)
+                    Toggle("지출과 환불만", isOn: $model.filter.spendingOnly)
+                    if state.filter.minimum != nil || state.filter.maximum != nil {
+                        Button("금액 제한 해제") {
+                            state.filter.minimum = nil
+                            state.filter.maximum = nil
+                        }
+                    }
+                    if state.filter.fixed != nil {
+                        Button("고정비·변동비 모두") { state.filter.fixed = nil }
+                    }
                     Button("필터 초기화") { state.filter = Filter() }
                 } label: {
                     Image(
@@ -136,9 +174,37 @@ struct HistoryView: View {
         }
         .searchable(
             text: $model.filter.query, isPresented: $searching,
-            placement: .navigationBarDrawer(displayMode: .automatic), prompt: "사용처, 상대방, 메모"
+            placement: .navigationBarDrawer(displayMode: .automatic), prompt: "사용처, 메모 또는 지난달 주말 식비"
         )
         .modifier(AddBar())
+    }
+    private func applyWords() {
+        let before = state.filter
+        let month = state.month
+        let now = state.clock
+        let text = before.query
+        guard !interpreting else { return }
+        guard let local = KoreanInput.search(text, month: month, now: now) else {
+            queryError = true
+            return
+        }
+        interpreting = true
+        Task {
+            defer { interpreting = false }
+            var result = local
+            if !local.filter.query.isEmpty && local.filter.category == nil
+                && !state.book.rows.contains(where: {
+                    $0.confirmed && $0.merchant.localizedCaseInsensitiveContains(local.filter.query)
+                }),
+                let choice = await DeviceAssistant.interpret(text),
+                let improved = KoreanInput.search(text, month: month, now: now, hint: choice)
+            {
+                result = improved
+            }
+            guard state.filter == before, state.month == month, !Task.isCancelled else { return }
+            state.month = result.month
+            state.filter = result.filter
+        }
     }
 }
 
@@ -153,6 +219,7 @@ struct ReviewLine: View {
             }
             if row.review == .duplicate, let prior = state.book.item(row.duplicateOf) {
                 Text("같은 거래인가요?").font(.headline)
+                Text(row.duplicateReason(prior)).font(.subheadline)
                 Text("같은 거래라면 먼저 들어온 내역을 남겨요. 별도 거래라면 두 건을 각각 처리해요.").font(.footnote)
                 ViewThatFits {
                     HStack(alignment: .top) {

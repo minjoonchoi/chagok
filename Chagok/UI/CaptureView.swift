@@ -117,6 +117,10 @@ struct CaptureView: View {
                     if parsed.isEmpty {
                         failures.append("사진 \(i+1) · 거래를 찾지 못했어요. 날짜·금액이 보이는 더 선명한 캡처로 시도하세요.")
                     }
+                    let uncertain = parsed.filter { !$0.warnings.isEmpty }.count
+                    if uncertain > 0 {
+                        failures.append("사진 \(i+1) · \(parsed.count)건을 찾았어요. \(uncertain)개 행은 사진과 대조해 주세요.")
+                    }
                     rows += parsed
                 } catch {
                     guard !Task.isCancelled else { return }
@@ -137,10 +141,29 @@ struct CaptureView: View {
             ids = proposed
             saving = false
             // A scan can be closed immediately. No model request delays the first review.
+            var visualReads = 0
             for candidate in rows {
                 guard !Task.isCancelled else { break }
                 guard let row = state.book.item(candidate.id),
-                    let input = ProposalInput(row, captureLine: candidate.modelLine) else { continue }
+                    let input = ProposalInput(row, captureLine: candidate.modelLine)
+                else { continue }
+                let page = candidate.page - 1
+                if visualReads < 5, DeviceAssistant.available, !candidate.nearby.isEmpty,
+                    photos.indices.contains(page), let y = candidate.imageY,
+                    let data = try? await photos[page].loadTransferable(type: Data.self)
+                {
+                    visualReads += 1
+                    let options = candidate.nearby
+                    if let name = await DeviceAssistant.readName(data, options: options, y: y),
+                        let evidence = candidate.modelLine, options.contains(where: { $0.text == name }),
+                        let scoped = ProposalInput(row, captureLine: evidence + " " + name), !Task.isCancelled
+                    {
+                        _ = try? await Store.shared.update {
+                            try $0.applyHint(ProposalHint(merchant: name), to: scoped)
+                        }
+                        continue
+                    }
+                }
                 await DeviceAssistant.shared.enrich(input)
             }
         } catch {
@@ -152,6 +175,9 @@ struct CaptureView: View {
 
 struct OriginalCaptures: View {
     let photos: [PhotosPickerItem]
+    let focusPage: Int
+    let focusY: Double?
+    let counts: [Int: Int]
     @State private var index = 0
     @State private var image: UIImage?
     @State private var failed = false
@@ -164,13 +190,42 @@ struct OriginalCaptures: View {
                     ForEach(photos.indices, id: \.self) { Text("사진 \($0+1)").tag($0) }
                 }
                 if let image, phase == .active {
-                    ScrollView { Image(uiImage: image).resizable().scaledToFit() }
+                    Text("사진 " + String(index + 1) + " · 남은 제안 " + String(counts[index + 1] ?? 0) + "건")
+                        .font(.subheadline)
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            Image(uiImage: image).resizable().scaledToFit()
+                                .overlay {
+                                    if index + 1 == focusPage, let y = focusY {
+                                        GeometryReader { rect in
+                                            RoundedRectangle(cornerRadius: 6)
+                                                .stroke(Color.accentColor, lineWidth: 3)
+                                                .frame(
+                                                    width: rect.size.width - 6,
+                                                    height: max(32, rect.size.height * 0.055)
+                                                )
+                                                .position(
+                                                    x: rect.size.width / 2, y: rect.size.height * CGFloat(y)
+                                                )
+                                                .accessibilityLabel("현재 거래의 금액 위치")
+                                        }
+                                    }
+                                }
+                                .id("photo")
+                        }
+                        .onAppear {
+                            if index + 1 == focusPage, let y = focusY {
+                                proxy.scrollTo("photo", anchor: UnitPoint(x: 0.5, y: CGFloat(y)))
+                            }
+                        }
+                    }
                 } else if failed {
                     Text("원본을 열지 못했어요.")
                 } else {
                     ProgressView()
                 }
-            }.navigationTitle("원본 확인").navigationBarTitleDisplayMode(.inline)
+            }.onAppear { index = max(0, focusPage - 1) }
+                .navigationTitle("원본 확인").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("닫기") { dismiss() } } }
                 .task(id: index) {
                     image = nil

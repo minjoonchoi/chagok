@@ -1,6 +1,13 @@
 # 차곡 가계부 검증 기록
 
-2026년 12월 20일 · Debian 13 x86_64 · Swift 6.1.2
+2026년 12월 21일 · Debian 13 x86_64 · Swift 6.1.2
+
+## 2.2 · 사용처 규칙과 문장 입력, 캡처, 분석
+
+- 공통 테스트 22건을 추가했다. 금액·민감정보·가맹점 표기 보존, 명시적 동의와 규칙 충돌·취소, 중복·송금 목적·반복 지출, 시트 한 파일 안의 중복, 재시도 순서, 캡처 좌표와 누락 필드, 문장 검색과 직접 입력, 예산과 지출 변화 합계를 확인한다.
+- SwiftData의 `coldPersonalRuleAndUndo`, XCUITest의 `testOneLineNeedsSave`, `testWeekendFilter`는 Mac에서 실행한다. 실기기에서는 Apple Intelligence를 켜고 끈 상태로 같은 가상 입력을 반복한다. 모델 선택 결과를 바꿔도 원문에 없는 금액, 변경된 원본, 초과 환불이 저장되지 않아야 한다.
+- 사진의 날짜·금액이 서로 엇갈린 행과 미인식 행을 포함한 가상 자료로 원본 위치, 숫자 가림, 사용자 수정 중 늦은 응답, 두 번째 사진의 표시 위치를 검증한다. 실제 모델의 품질·지연과 기기별 지원 범위는 미측정이다.
+- 화면에서는 큰 글자·다크 모드·VoiceOver와 작은 기기의 키보드 가림, 날짜별 집계, 스와이프와 규칙의 실행 취소를 점검한다. 시트의 OAuth 테스트는 별도 테스트 문서에 한정한다.
 
 ## 1.8 · 알림 대조와 기기 내 분석
 
@@ -14,12 +21,12 @@
 
 | 범위 | 실행 | 결과 |
 | --- | --- | --- |
-| 공통 모듈 디버그 빌드 및 테스트 | swift test -j 4 | Swift Testing 122건 통과 |
-| 공통 모듈 릴리스 빌드 및 테스트 | swift test -c release -j 4 | 같은 122건 통과 |
+| 공통 모듈 디버그 빌드 및 테스트 | swift test -j 4 | Swift Testing 144건 통과 |
+| 공통 모듈 릴리스 빌드 및 테스트 | swift test -c release -j 4 | 같은 144건 통과 |
 | 공통 로직 타입 검사 | swiftc -typecheck -swift-version 5 -strict-concurrency=targeted Chagok/Core/*.swift | 통과 |
 | 앱·테스트 Swift 구문 검사 | swiftc -frontend -parse | 통과. Apple 프레임워크 타입 검사와 링크는 제외 |
-| 프로젝트와 plist | plutil 및 Scripts/check_project.py | 3개 타깃, Swift 파일 44개, 직접 패키지 2개, 프로젝트 객체 135개, 토끼 SVG 9개, 거래 SVG 16개, 앱 아이콘 PNG 3개 확인 |
-| iOS 27 앱 빌드, SwiftData 5건, Vision 1건, XCUITest 17건, 실화면 캡처 | Scripts/verify-ios.sh | 미실행. 실행 전 확인에서 xcodebuild와 xcrun을 찾지 못해 종료 코드 69 반환 |
+| 프로젝트와 plist | plutil 및 Scripts/check_project.py | 3개 타깃, Swift 파일 47개, 직접 패키지 2개, 프로젝트 객체 141개, 토끼 SVG 9개, 거래 SVG 16개, 앱 아이콘 PNG 3개 확인 |
+| iOS 27 앱 빌드, SwiftData 6건, Vision 1건, XCUITest 19건, 실화면 캡처 | Scripts/verify-ios.sh | 미실행. 실행 전 확인에서 xcodebuild와 xcrun을 찾지 못해 종료 코드 69 반환 |
 | Google 실계정과 실기기 알림 | 기기 점검표 | 미실행. iPhone과 테스트 계정이 필요함 |
 
 디버그 로그는 [swift-debug.txt](Evidence/swift-debug.txt), 릴리스 로그는 [swift-release.txt](Evidence/swift-release.txt)에 있다. 로그 앞부분의 XCTest 0건은 Linux에서 별도로 실행되는 XCTest 러너의 결과다. Swift Testing 집계는 각 로그의 “Test run with” 행에 있다.

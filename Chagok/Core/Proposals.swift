@@ -8,6 +8,13 @@ struct Proposal: Codable, Equatable, Sendable {
     var suggestedAmount: Int64?
     var suggestedKind: Kind?
     var assisted: Bool?
+    var initialKind: Kind?
+    var initialMerchant: String?
+    var initialCategory: String?
+    var initialExcluded: Bool?
+    var optedIn: Bool?
+    var personal: Bool?
+    var imageY: Double?
     var pickedKind: Kind?
     var warnings: [String] = []
     var separateFrom: Set<UUID> = []
@@ -36,10 +43,14 @@ extension Ledger {
                 throw LedgerError.changed
             }
             row.proposal = Proposal(
-                page: candidate.page, amountChoices: candidate.choices, warnings: candidate.warnings.filter { $0 != "송금 용도 확인" })
+                page: candidate.page, amountChoices: candidate.choices,
+                warnings: candidate.warnings.filter { $0 != "송금 용도 확인" })
+            row.proposal?.imageY = candidate.imageY
+            next.personalize(&row)
             if row.amount == nil {
                 row.review = .amount
-            } else if let prior = next.rows.first(where: { Self.overlap(row, $0) && $0.review != .duplicate }) {
+            } else if let prior = next.rows.first(where: { Self.overlap(row, $0) && $0.review != .duplicate })
+            {
                 row.review = .duplicate
                 row.duplicateOf = prior.id
             } else if row.kind == .refund {
@@ -127,23 +138,36 @@ extension Ledger {
                 before.append(second)
             }
         }
+        var learned: [String: Correction] = [:]
         for var row in before {
+            if row.proposal?.optedIn == true, let rule = row.correction {
+                if let other = learned[rule.key], other != rule { throw LedgerError.conflictingRules }
+                learned[rule.key] = rule
+            }
             if let separate = row.proposal?.separateFrom, !separate.isEmpty {
                 row.distinctFrom = (row.distinctFrom ?? []).union(separate)
             }
             row.proposal = nil
             try next.put(row, linking: true)
         }
+        let changes = learned.map {
+            RuleChange(key: $0.key, before: prefs.corrections?[$0.key], after: $0.value)
+        }
+        if !learned.isEmpty {
+            next.prefs.corrections = (prefs.corrections ?? [:]).merging(learned) { _, new in new }
+        }
         self = next
         return Reversal(
-            before: before, after: before.compactMap { item($0.id) }, ruleKey: nil, previousRule: nil)
+            before: before, after: before.compactMap { item($0.id) }, ruleKey: nil, previousRule: nil,
+            corrections: changes)
     }
 
     // Resolution and editing never authorize publication.
-    mutating func revise(_ changed: Entry) throws -> Reversal {
+    mutating func revise(_ changed: Entry, remember: Bool? = nil) throws -> Reversal {
         guard let old = item(changed.id), !old.confirmed, !old.linked else { throw LedgerError.changed }
         // An editor opened before the first AI result wins over that result, never another user's edit.
-        let onlyHint = changed.revision == 1 && old.revision == 2 && old.proposal?.assisted == true
+        let onlyHint =
+            changed.revision == 1 && old.revision == 2 && old.proposal?.assisted == true
             && old.review != .duplicate && changed.proposal?.assisted != true
         guard old.revision == changed.revision || onlyHint else {
             throw LedgerError.changed
@@ -152,6 +176,8 @@ extension Ledger {
         row.revision = old.revision
         row.proposal = old.proposal ?? Proposal()
         row.proposal?.assisted = nil
+        if let remember { row.proposal?.optedIn = remember ? true : nil }
+        if row.correction == nil { row.proposal?.optedIn = nil }
         if let id = old.duplicateOf, row.duplicateOf == nil { row.proposal?.separateFrom.insert(id) }
         if !row.deleted && row.review == .ready {
             row.proposal?.warnings = []
@@ -314,7 +340,9 @@ extension Ledger {
             }
             let action = try next.confirm([reviewed])
             self = next
-            return Reversal(before: [current], after: action.after, ruleKey: nil, previousRule: nil)
+            return Reversal(
+                before: [current], after: action.after, ruleKey: nil, previousRule: nil,
+                corrections: action.corrections)
         }
     }
 }

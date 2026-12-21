@@ -125,7 +125,7 @@ struct SheetImport: Sendable {
             parsed.append((n, entry))
         }
         // A sheet may be sorted newest first. Always validate the parent before a refund.
-        let local = Dictionary(
+        var local = Dictionary(
             grouping: book.rows.filter { !$0.deleted && !$0.shadow && $0.review != .duplicate },
             by: { $0.value })
         var available = [UUID: Int64]()
@@ -153,7 +153,7 @@ struct SheetImport: Sendable {
             }
             if row.review == .ready,
                 let match = local[row.value]?.first(where: {
-                    Ledger.overlap(row, $0) || Ledger.possibleDuplicate(row, $0)
+                    Ledger.possibleDuplicate(row, $0) || ($0.dayOnly && Ledger.overlap(row, $0))
                 })
             {
                 row.review = .duplicate
@@ -163,6 +163,7 @@ struct SheetImport: Sendable {
             if row.kind == .expense { available[row.id] = row.value }
             if let id = row.original, row.confirmed { available[id, default: 0] -= row.value }
             known[row.id] = row
+            if row.review != .duplicate { local[row.value, default: []].append(row) }
             result.append(row)
         }
         additions = result

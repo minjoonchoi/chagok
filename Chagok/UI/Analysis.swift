@@ -14,6 +14,7 @@ struct AnalysisView: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.dynamicTypeSize) private var size
     @Environment(Wallet.self) private var state
+    @State private var question = ""
     @State private var highlight: SpendingHighlight?
     var body: some View {
         @Bindable var model = state
@@ -22,10 +23,31 @@ struct AnalysisView: View {
         let comparison = state.book.comparison(state.month, filter, now: state.clock)
         let data = groups(filter, byShop: false)
         let shops = groups(filter, byShop: true)
-        let facts = SpendingHighlight.candidates(state.book, month: state.month, filter: filter, now: state.clock)
+        let facts = SpendingHighlight.candidates(
+            state.book, month: state.month, filter: filter, now: state.clock)
         let selected = highlight.flatMap { facts.contains($0) ? $0 : nil }
         List {
+            if !question.isEmpty { CategoryAnswerView(question: question) }
             PulseView(pulse: insight, previous: comparison)
+            if !filter.active, let plan = BudgetPlan(state.book, month: state.month, now: state.clock) {
+                DisclosureGroup {
+                    LabeledContent("남은 예산", value: plan.balance.won)
+                    ForEach(plan.pending, id: \.name) { payment in
+                        LabeledContent(payment.name, value: payment.amount.won)
+                    }
+                    Text("지난 두 달 같은 금액으로 낸 고정비 중 이달에 아직 기록되지 않은 금액을 뺐어요. 실제 지출에는 반영하지 않아요.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } label: {
+                    VStack(alignment: .leading) {
+                        Text(
+                            plan.spendable < 0
+                                ? "예산보다 " + abs(plan.spendable).won + " 더 필요해요"
+                                : "오늘부터 하루 " + plan.daily.won + "씩 쓸 수 있어요")
+                        Text("남은 " + String(plan.days) + "일 · 예상 고정비 " + plan.reserved.won)
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }.monospacedDigit()
+                }
+            }
             if filter.active {
                 Button {
                     state.analysis = Filter()
@@ -36,18 +58,29 @@ struct AnalysisView: View {
                         systemImage: "xmark.circle")
                 }
             }
-            if let fact = selected ?? facts.first, let part = data.first(where: { $0.title == fact.category }) {
+            if let fact = selected ?? facts.first, let part = data.first(where: { $0.title == fact.category })
+            {
                 NavigationLink {
                     BreakdownView(part: part)
                 } label: {
-                    Label(fact.sentence, systemImage: selected == nil ? "bubble.left" : "sparkles")
-                        .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Label(fact.sentence, systemImage: selected == nil ? "bubble.left" : "sparkles")
+                            .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                        if let change = state.book.costChanges(
+                            fact.category, month: state.month, filter: filter,
+                            now: state.clock
+                        ).first(where: { ($0.amount > 0) == (fact.delta > 0) }) {
+                            Text(change.explanation).font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                 }.accessibilityHint("해당 분류 내역 보기")
-                .task(id: facts) {
-                    highlight = nil
-                    guard let choice = await DeviceAssistant.highlight(facts), !Task.isCancelled else { return }
-                    highlight = choice
-                }
+                    .task(id: facts) {
+                        highlight = nil
+                        guard let choice = await DeviceAssistant.highlight(facts), !Task.isCancelled else {
+                            return
+                        }
+                        highlight = choice
+                    }
             }
             Section("분류별 순지출") {
                 if data.isEmpty { Text("이 기간에 지출이 없어요.").foregroundStyle(.secondary) }
@@ -90,6 +123,7 @@ struct AnalysisView: View {
                 }
             }
         }.listStyle(.plain).navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $question, prompt: "식비가 왜 늘었지?")
             .toolbar {
                 ToolbarItem(placement: .principal) { MonthControl() }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -191,12 +225,23 @@ struct AnalysisView: View {
 private struct BreakdownView: View {
     @Environment(Wallet.self) private var state
     let part: Breakdown
+    var through: Int? = nil
     var body: some View {
-        let rows = state.book.list(part.date, part.filter, now: state.clock, analysis: true)
+        let rows = state.book.list(part.date, part.filter, now: state.clock, analysis: true).filter {
+            Seoul.calendar.component(.day, from: $0.date) <= (through ?? 31)
+        }
         List {
             VStack(alignment: .leading, spacing: 5) {
                 Text(
                     Seoul.text(part.date, "yyyy년 M월")
+                        + (through.map {
+                            " · "
+                                + String(
+                                    min(
+                                        $0,
+                                        Seoul.calendar.range(of: .day, in: .month, for: part.date)?.count
+                                            ?? 31)) + "일까지"
+                        } ?? "")
                         + (part.filter.fixed.map { $0 ? " · 고정비" : " · 변동비" } ?? "")
                         + (part.filter.includeExcluded ? " · 제외 거래 포함" : "")
                 )
@@ -205,5 +250,68 @@ private struct BreakdownView: View {
             }
             DayGroups(rows: rows, include: true)
         }.listStyle(.plain).navigationTitle(part.title).navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct CategoryAnswerView: View {
+    @Environment(Wallet.self) private var state
+    let question: String
+    @State private var choice: String?
+    @State private var interpreting = false
+    var body: some View {
+        let category = CategoryChange.category(for: question) ?? choice
+        Section("분류별 변화") {
+            if let category {
+                let report = CategoryChange(
+                    book: state.book, month: state.month, now: state.clock,
+                    base: state.analysis, category: category)
+                if let delta = report.delta {
+                    let direction = delta == 0 ? "변동 없음" : abs(delta).won + (delta > 0 ? " 증가" : " 감소")
+                    Text(category + " · " + direction).font(.headline).monospacedDigit()
+                    if let split = report.breakdown { Text(split).font(.subheadline) }
+                    if let cause = state.book.costChanges(
+                        category, month: state.month, filter: state.analysis,
+                        now: state.clock
+                    ).first {
+                        Text(cause.explanation).font(.footnote)
+                    }
+                } else {
+                    Text(category + " · 비교할 기록이 부족해요")
+                }
+                period(report.current, report: report)
+                period(report.previous, report: report)
+            } else {
+                Text(interpreting ? "분류 확인 중…" : "궁금한 분류를 입력해 주세요. 예를 들어 ‘식비가 왜 늘었지?’")
+            }
+        }
+        .task(id: question) {
+            choice = nil
+            interpreting = false
+            guard CategoryChange.category(for: question) == nil, DeviceAssistant.available else { return }
+            interpreting = true
+            try? await Task.sleep(for: .milliseconds(450))
+            guard !Task.isCancelled else { return }
+            let result = await DeviceAssistant.interpret(question)
+            guard !Task.isCancelled else { return }
+            interpreting = false
+            if let result, result.category != "미분류" { choice = result.category }
+        }
+    }
+    private func period(_ value: CategoryChange.Period, report: CategoryChange) -> some View {
+        let totals = Totals(value.rows, include: true)
+        let part = Breakdown(
+            title: report.filter.category ?? "지출", date: value.month,
+            filter: report.filter, totals: totals)
+        return NavigationLink {
+            BreakdownView(part: part, through: report.through)
+        } label: {
+            VStack(alignment: .leading) {
+                let end = min(
+                    report.through ?? 31,
+                    Seoul.calendar.range(of: .day, in: .month, for: value.month)?.count ?? 31)
+                Text(Seoul.text(value.month, "M월") + " 1~\(end)일 · " + totals.spend.won).monospacedDigit()
+                Text("기록한 날 \(value.days)일 · 확정 \(value.rows.count)건").font(.caption)
+            }
+        }
     }
 }

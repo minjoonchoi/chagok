@@ -7,6 +7,7 @@ struct Reversal: Sendable {
     let previousRule: String?
     var oldDirectory: Directory?
     var newDirectory: Directory?
+    var corrections: [RuleChange] = []
 }
 
 extension Ledger {
@@ -22,7 +23,11 @@ extension Ledger {
     }
     func duplicate(for row: Entry) -> Entry? {
         let candidates = rows.filter { Self.possibleDuplicate(row, $0) }
-        return candidates.first { $0.paymentKey == row.paymentKey } ?? candidates.first
+        return candidates.first { !$0.paymentKey.isEmpty && $0.paymentKey == row.paymentKey }
+            ?? candidates.first { row.related(to: $0) }
+            ?? candidates.min {
+                abs($0.date.timeIntervalSince(row.date)) < abs($1.date.timeIntervalSince(row.date))
+            }
     }
     func available(_ id: UUID, ignoring: UUID? = nil) -> Int64 {
         let used = rows.filter { $0.confirmed && $0.original == id && $0.id != ignoring }
@@ -42,6 +47,7 @@ extension Ledger {
             prefs.status = "이미 기록한 거래"
             return prefs.status
         }
+        personalize(&row)
         if let prior = duplicate(for: row) {
             row.review = .duplicate
             row.duplicateOf = prior.id
@@ -68,7 +74,9 @@ extension Ledger {
             guard linking || (!old.linked && !row.linked), old.revision == row.revision else {
                 throw LedgerError.changed
             }
-            if old.proposal != nil && row.proposal == nil && !linking && !row.deleted { throw LedgerError.changed }
+            if old.proposal != nil && row.proposal == nil && !linking && !row.deleted {
+                throw LedgerError.changed
+            }
             row.revision += 1
             row.author = old.author
         }
@@ -112,7 +120,8 @@ extension Ledger {
         if let old = item(row.id) {
             if old.kind == .expense && row.kind != .expense { row.fixed = false }
             if old.key != row.key || old.amount != row.amount || old.kind != row.kind
-                || Seoul.month(old.date) != Seoul.month(row.date) || row.fixed {
+                || Seoul.month(old.date) != Seoul.month(row.date) || row.fixed
+            {
                 row.recurringDeclined = nil
             } else if old.fixed && !row.fixed {
                 row.recurringDeclined = true
@@ -127,6 +136,9 @@ extension Ledger {
             previousRule: previous.prefs.rules[Parser.normalize(Parser.safe(row.merchant))])
     }
     mutating func undo(_ action: Reversal) throws {
+        guard action.corrections.allSatisfy({ prefs.corrections?[$0.key] == $0.after }) else {
+            throw LedgerError.changed
+        }
         for expected in action.after {
             guard let actual = rows.first(where: { $0.id == expected.id }),
                 actual.revision == expected.revision
@@ -147,6 +159,10 @@ extension Ledger {
             restored.deleted = old?.deleted ?? true
             restored.revision = rows[index].revision
             try put(restored, linking: true)
+        }
+        for change in action.corrections {
+            guard prefs.corrections?[change.key] == change.after else { throw LedgerError.changed }
+            prefs.corrections?[change.key] = change.before
         }
         if let key = action.ruleKey, !key.isEmpty { prefs.rules[key] = action.previousRule }
     }

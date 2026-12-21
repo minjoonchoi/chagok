@@ -52,13 +52,18 @@ struct ProposalInput: Sendable {
     let revision: Int
     let context: String
     let amounts: [Int64]
+    let names: [String]
 
     init?(_ row: Entry, captureLine: String? = nil) {
-        guard let draft = row.proposal, row.revision == 1, !row.deleted, !row.linked,
+        guard let draft = row.proposal, draft.personal != true, row.revision == 1, !row.deleted, !row.linked,
             row.review != .duplicate, row.kind == .expense, row.move == nil,
             row.category == "미분류" || row.key.isEmpty || draft.amountChoices != nil || row.needsKindChoice,
-            let text = draft.notice?.text ?? captureLine, !text.isEmpty, text.count < 1600
+            let raw = draft.notice?.text ?? captureLine, !raw.isEmpty, raw.count < 1600
         else { return nil }
+        let text = raw.replacingOccurrences(
+            of: #"(?i)\bKRW\s*(?=\d)"#, with: "₩", options: .regularExpression
+        )
+        .replacingOccurrences(of: #"(?i)([\d,]+)\s*KRW\b"#, with: "$1원", options: .regularExpression)
         id = row.id
         revision = row.revision
         let values = draft.amountChoices ?? row.amount.map { [$0] } ?? []
@@ -78,7 +83,20 @@ struct ProposalInput: Sendable {
             cursor = hit.range.upperBound
         }
         tagged += text[cursor...].replacingOccurrences(of: #"\d+"#, with: "•", options: .regularExpression)
-        context = tagged
+        // Never ask the model to reconstruct digits that were masked.
+        let candidate = row.merchant
+        if !candidate.isEmpty, text.contains(candidate), candidate.count <= 36,
+            candidate.contains(where: \.isLetter), !candidate.contains("•"),
+            candidate.range(of: #"\d{3,}|번호|인증|계좌|카드"#, options: .regularExpression) == nil
+        {
+            names = [candidate]
+            context =
+                tagged + "\n[상호1] "
+                + candidate.replacingOccurrences(of: #"\d+"#, with: "•", options: .regularExpression)
+        } else {
+            names = []
+            context = tagged
+        }
     }
 }
 
@@ -86,6 +104,7 @@ struct ProposalHint: Sendable {
     var merchant = ""
     var category = ""
     var amountIndex = 0
+    var nameIndex = 0
     var kind = ""
 }
 
@@ -111,14 +130,19 @@ extension Ledger {
         {
             row.proposal?.suggestedAmount = options[hint.amountIndex - 1]
         }
-        let name = hint.merchant.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard hint.nameIndex >= 0, hint.nameIndex <= input.names.count else { return false }
+        let named = hint.nameIndex > 0
+        let name =
+            named
+            ? input.names[hint.nameIndex - 1] : hint.merchant.trimmingCharacters(in: .whitespacesAndNewlines)
         let valid =
-            (2...36).contains(name.count) && input.context.contains(name)
-            && name.allSatisfy { $0.isLetter || " &·().-".contains($0) }
+            (2...36).contains(name.count) && (named || input.context.contains(name))
+            && (named || name.allSatisfy { $0.isLetter || " &·().-".contains($0) })
             && name.contains(where: \.isLetter)
             && !["카드", "승인", "결제", "잔액", "한도", "금액", "이체", "입금", "송금", "알림", "미상", row.source].contains(name)
         let rules = prefs.rules
-        if valid && (row.key.isEmpty || (row.category == "미분류" && row.merchant.contains(name))),
+        if valid && !row.merchant.contains(where: \.isNumber)
+            && (row.key.isEmpty || (row.category == "미분류" && row.merchant.contains(name))),
             rules[row.key] == nil
         {
             row.merchant = name
@@ -129,6 +153,9 @@ extension Ledger {
             row.category = rule
         } else if valid && name == row.merchant, row.category == "미분류", categories.contains(hint.category) {
             row.category = hint.category
+        }
+        if row.merchant != old.merchant || row.category != old.category {
+            personalize(&row)
         }
         guard row != old else { return false }
         row.proposal?.assisted = true
@@ -164,5 +191,18 @@ extension Ledger {
             row.duplicateOf = other.id
         }
         return try edit(row)
+    }
+}
+
+// Keep retry bookkeeping in memory. Failed requests yield to untouched candidates.
+struct RetryRotation: Sendable {
+    private var attempted = Set<UUID>()
+    mutating func next(_ rows: [Entry], limit: Int = 12) -> [ProposalInput] {
+        let available = rows.compactMap { ProposalInput($0) }
+        attempted.formIntersection(available.map(\.id))
+        if attempted.count == available.count { attempted.removeAll() }
+        let batch = available.reversed().filter { !attempted.contains($0.id) }.prefix(max(0, limit))
+        attempted.formUnion(batch.map(\.id))
+        return Array(batch)
     }
 }

@@ -38,15 +38,32 @@ enum Parser {
     static func parse(_ notice: Notice, prefs: Preferences, now: Date) -> Entry? {
         let original = notice.text.precomposedStringWithCanonicalMapping
             .replacingOccurrences(of: #"\p{Cf}"#, with: "", options: .regularExpression)
+        guard
+            original.range(
+                of:
+                    #"(?i)인\s*증|비밀\s*번호|보안\s*(?:코드|번호)|일회용|확인\s*코드|passcode|cvc|cvv|로그인|verification|one.time.password|광고|OTP|거절|실패|한도\s*초과|승인\s*불가"#,
+                options: .regularExpression) == nil
+        else { return nil }
+        // Remove only separate reward clauses, never a scheduled payment or refusal.
         let text = original.replacingOccurrences(
-            of: #"(?:[\d,]+\s*원(?:이|을)?\s*)?(?:포인트\s*)?적립\s*(?:될\s*)?예정(?:이에요|입니다)?(?:\s*[:：]?\s*[\d,]+\s*원)?"#,
+            of: #"(?i)\bKRW\s*(?=\d)"#, with: "₩", options: .regularExpression
+        )
+        .replacingOccurrences(of: #"(?i)([\d,]+)\s*KRW\b"#, with: "$1원", options: .regularExpression)
+        .replacingOccurrences(
+            of: #"(?:^|[.!·\n])\s*(?:캐시백|포인트|적립금)[^.!·\n]{0,35}예정[가-힣]*"#, with: " ",
+            options: .regularExpression
+        )
+        .replacingOccurrences(of: noise, with: " ", options: .regularExpression)
+        .replacingOccurrences(
+            of:
+                #"(?:[\d,]+\s*원(?:이|을)?\s*)?(?:포인트\s*)?적립\s*(?:될\s*)?예정(?:이에요|입니다)?(?:\s*[:：]?\s*[\d,]+\s*원)?"#,
             with: " ", options: .regularExpression)
         func matches(_ pattern: String) -> Bool {
             text.range(of: pattern, options: .regularExpression) != nil
         }
         guard
             !matches(
-                #"(?i)인\s*증|비밀\s*번호|보안\s*(?:코드|번호)|일회용|확인\s*코드|passcode|cvc|cvv|로그인|verification|one.time.password|광고|거절|실패|예정|결제\s*요청|한도\s*초과|승인\s*불가|OTP|송금\s*요청|취소\s*요청"#
+                #"예정|결제\s*요청|송금\s*요청|취소\s*요청|결제일\s*안내|청구\s*안내"#
             )
         else { return nil }
         let refund = matches("취소|환불")
@@ -65,7 +82,9 @@ enum Parser {
             of: #"(?:이용\s*)?한도\s*잔여액"#, with: "한도", options: .regularExpression
         )
         .replacingOccurrences(of: noise, with: "", options: .regularExpression)
-        .replacingOccurrences(of: #"(?:적립(?:금)?|할인액|포인트)\s*[:：]?\s*[\d,]+\s*원|[\d,]+\s*원\s*(?:적립|할인)"#, with: " ", options: .regularExpression)
+        .replacingOccurrences(
+            of: #"(?:적립(?:금)?|할인액|포인트)\s*[:：]?\s*[\d,]+\s*원|[\d,]+\s*원\s*(?:적립|할인)"#, with: " ",
+            options: .regularExpression)
         let hits = clean.matches(of: #/(?:\d{1,3}(?:,\d{3})+|\d+)\s*원|₩\s*[\d,]+/#).filter { match in
             guard match.range.lowerBound > clean.startIndex else { return true }
             let previous = clean[clean.index(before: match.range.lowerBound)]
@@ -74,13 +93,18 @@ enum Parser {
         var amounts = [Int64]()
         for hit in hits {
             if let value = Int64(hit.0.filter(\.isNumber)), value > 0, value <= .limit,
-                !amounts.contains(value) { amounts.append(value) }
+                !amounts.contains(value)
+            {
+                amounts.append(value)
+            }
         }
         let foreign = matches(#"(?i)USD|EUR|JPY|달러|\$|유로|엔화"#)
         guard !hits.isEmpty || foreign || matches(#"금액\s*비공개|금액\s*\*+"#) else { return nil }
         let amount = amounts.count == 1 ? amounts.first : nil
         let kind: Kind =
-            refund ? .refund : internalMove ? .transfer : incoming ? .income : (payment || uncertain) ? .expense : .transfer
+            refund
+            ? .refund
+            : internalMove ? .transfer : incoming ? .income : (payment || uncertain) ? .expense : .transfer
         let stripped = clean.replacingOccurrences(
             of: BankAccount.mask, with: " ", options: .regularExpression)
         let name = uncertain ? "" : merchant(in: stripped, source: notice.source)
@@ -102,12 +126,13 @@ enum Parser {
         } else if name.isEmpty && kind == .expense {
             row.review = .merchant
         }
-        row.proposal = Proposal(notice: NoticePreview(notice),
+        row.proposal = Proposal(
+            notice: NoticePreview(notice),
             amountChoices: (2...6).contains(amounts.count) && !foreign ? amounts : nil,
             warnings: uncertain ? ["수입·지출 확인"] : [])
         if !refund && !internalMove && (kind == .transfer || (incoming && !matches("급여|월급"))) {
             row.move = Movement(
-                incoming: incoming, account: BankAccount.detect(text, source: source))
+                incoming: incoming, account: BankAccount.detect(original, source: source))
         }
         return row
     }
@@ -134,7 +159,7 @@ enum Parser {
         var value = text
         let removals = [
             #"\[[^\]\n]*\]"#, #"(?:승인번호|계좌번호|인증번호)\s*[:：]?\s*[\d-]+"#,
-            #"님이|썼어요|빠져나갔(?:어요|습니다)?|들어왔어요|사용했어요|지불했어요|이용했어요|보냈어요|받았어요"#,
+            #"차감됐어요|차감되었습니다|님이|썼어요|빠져나갔(?:어요|습니다)?|들어왔어요|사용했어요|지불했어요|이용했어요|보냈어요|받았어요"#,
             price, #"(?:\d{4}[-/.])?\d{1,2}[/.:]\d{1,2}(?:[/.:]\d{1,2})?"#,
             #"(?:현대|삼성|신한|국민|롯데|하나|우리|가상|KB|NH)?카드|카카오뱅크|토스뱅크|카드사|은행알림"#,
             #"(?:자동\s*(?:이체|출금|납부|결제)|정기\s*결제|결제|송금|출금|이체|입금|승인|환불|취소|구매|보냈|받았)(?:했어요|됐어요|했습니다|되었습니다|습니다|완료|됨)?"#,

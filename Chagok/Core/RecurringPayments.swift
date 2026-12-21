@@ -57,6 +57,8 @@ struct RecurringPayments: Sendable {
             }
         }
         suggestions.sort {
+            let regular = $0.payments.count == $0.months
+            if regular != ($1.payments.count == $1.months) { return regular }
             let a = $0.payments[0]
             let b = $1.payments[0]
             return a.date == b.date ? a.id.uuidString < b.id.uuidString : a.date > b.date

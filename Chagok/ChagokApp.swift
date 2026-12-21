@@ -23,6 +23,7 @@ struct Feedback: Identifiable {
 
 @MainActor @Observable final class Wallet {
     var book = Ledger()
+    var variableBills = [FlexibleBill]()
     var recurring = RecurringPayments()
     var month = Seoul.month(Date())
     var calendarDay: Date?
@@ -46,18 +47,19 @@ struct Feedback: Identifiable {
             let now = Date()
             if !loaded || next.rows != book.rows || next.rows.contains(where: { $0.date > clock && $0.date <= now }) {
                 recurring = RecurringPayments(next.rows, now: now)
+                variableBills = FlexibleBill.find(next, now: now)
             }
             clock = now
             book = next
             loaded = true
         } catch { problem = LedgerError.storage.rawValue }
     }
-    func save(_ row: Entry, remember: Bool = false, message: String = "저장했어요") async throws {
+    func save(_ row: Entry, remember: Bool? = nil, message: String = "저장했어요") async throws {
         let old = book
         let isProposal = row.proposal != nil || old.item(row.id)?.confirmed == false
         let action = try await Store.shared.update { ledger in
-            if isProposal { return try ledger.revise(row) }
-            return try ledger.edit(row, remember: remember)
+            if isProposal { return try ledger.revise(row, remember: remember) }
+            return try ledger.edit(row, remember: remember ?? false)
         }
         await refresh()
         if isProposal {
@@ -169,7 +171,7 @@ struct RootView: View {
             // Retry a bounded set of untouched notification drafts after a suspended intent.
             if DeviceAssistant.available {
                 let inbox = state.book.inbox.sorted { $0.received > $1.received }
-                for input in inbox.lazy.compactMap({ ProposalInput($0) }).prefix(12) {
+                for input in await DeviceAssistant.shared.pending(inbox) {
                     guard !Task.isCancelled else { return }
                     if state.editor?.id != input.id, state.book.item(input.id)?.revision == input.revision {
                         await DeviceAssistant.shared.enrich(input)

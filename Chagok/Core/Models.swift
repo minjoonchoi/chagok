@@ -88,6 +88,7 @@ struct Preferences: Codable, Equatable, Sendable {
     }
     var author = UUID()
     var rules: [String: String] = [:]
+    var corrections: [String: Correction]?
     var budgets: [String: Int64] = [:]
     var receipts: [String: ShortcutReceipt]?
     var lastInput: Date?
@@ -95,6 +96,7 @@ struct Preferences: Codable, Equatable, Sendable {
 }
 
 enum LedgerError: String, Error, LocalizedError {
+    case conflictingRules = "같은 사용처에 다른 규칙을 선택했어요. 한 건씩 확인해 주세요."
     case amount = "1원부터 999,999,999,999원까지 입력해 주세요."
     case linked = "연결된 환불을 먼저 수정해 주세요."
     case refund = "원거래의 날짜와 남은 환불 가능 금액을 확인해 주세요."
@@ -112,8 +114,18 @@ struct Filter: Equatable, Hashable, Sendable {
     var includeExcluded = false
     var merchant: String?
     var spendingOnly = false
+    var weekendOnly = false
+    var minimum: Int64?
+    var maximum: Int64?
+    var deliveryOnly = false
+    var omitMealAllowance = false
     var active: Bool { self != Filter() }
     func accepts(_ row: Entry) -> Bool {
+        if weekendOnly && ![1,7].contains(Seoul.calendar.component(.weekday, from: row.date)) { return false }
+        if let minimum, row.value < minimum { return false }
+        if let maximum, row.value > maximum { return false }
+        if deliveryOnly && !row.isDelivery { return false }
+        if omitMealAllowance && (row.key.contains("식대") || row.memo.contains("식대")) { return false }
         if let category, row.category != category { return false }
         if let kind, row.kind != kind { return false }
         if let fixed, row.fixed != fixed { return false }

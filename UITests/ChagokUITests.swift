@@ -13,6 +13,43 @@ import XCTest
         attachment.lifetime = .keepAlways
         add(attachment)
     }
+    func testOneLineNeedsSave() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["add"].waitForExistence(timeout: 6))
+        app.buttons["add"].tap()
+        let disclosure = app.buttons["한 줄로 입력"]
+        XCTAssertTrue(disclosure.waitForExistence(timeout: 5))
+        disclosure.tap()
+        let sentence = app.textFields["sentence"]
+        sentence.tap()
+        sentence.typeText("어제 점심 김밥 5천 원 현금")
+        app.buttons["fillEntry"].tap()
+        let amount = app.textFields["won"]
+        let filled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS '5,000'"), object: amount)
+        wait(for: [filled], timeout: 5)
+        XCTAssertTrue(app.buttons["save"].isEnabled)
+        capture("28-sentence-preview")
+        app.buttons["save"].tap()
+        XCTAssertTrue(amount.waitForNonExistence(timeout: 4))
+    }
+
+    func testWeekendFilter() {
+        let app = launch(["-fixtures"])
+        XCTAssertTrue(app.segmentedControls["historyLayout"].waitForExistence(timeout: 6))
+        app.swipeDown()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 4))
+        search.tap()
+        search.typeText("지난달 주말에 2만 원 넘게 쓴 외식")
+        app.buttons["interpretSearch"].tap()
+        let conditions = app.staticTexts["activeConditions"].firstMatch
+        XCTAssertTrue(conditions.waitForExistence(timeout: 4))
+        XCTAssertTrue(conditions.label.contains("주말") && conditions.label.contains("20,001원"))
+        capture("29-weekend-filter")
+        app.buttons["필터 초기화"].tap()
+        XCTAssertFalse(conditions.exists)
+    }
+
     func testCashAndFirstLaunch() {
         let app = launch()
         XCTAssertTrue(app.buttons["직접 기록하기"].waitForExistence(timeout: 8))

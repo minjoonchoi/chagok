@@ -16,6 +16,26 @@
         }
     }
 
+    @Test func coldPersonalRuleAndUndo() async throws {
+        let store = Store(memory: true)
+        _ = try await store.receive(card, now: noon)
+        let change = try await store.update { book in
+            var row = try #require(book.inbox.first)
+            row.category = "기타"
+            _ = try book.revise(row, remember: true)
+            return try book.confirm(book.inbox)
+        }
+        await store.discardCache()
+        let next = Notice(title: "봄식당", body: "카드 승인 6,000원", source: card.source)
+        _ = try await store.receive(next, now: noon + 86400)
+        let reloaded = try await store.reload()
+        #expect(reloaded.inbox.first?.category == "기타")
+        try await store.update { try $0.undo(change) }
+        let restored = try await store.reload()
+        #expect(restored.prefs.corrections?.isEmpty != false)
+        #expect(restored.inbox.count == 2)
+    }
+
     @Test func pendingPreviewSurvivesColdReceiptButNotConfirmation() async throws {
         let store = Store(memory: true)
         _ = try await store.read()

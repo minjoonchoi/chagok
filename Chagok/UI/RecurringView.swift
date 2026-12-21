@@ -54,10 +54,27 @@ struct RecurringView: View {
     @State private var saving = false
     var body: some View {
         List {
-            if state.recurring.suggestions.isEmpty {
+            ForEach(state.variableBills) { bill in
+                Section("매달 금액이 달라요 · 변동비 유지 중") {
+                    DisclosureGroup(bill.rows[0].display + " · " + String(bill.rows.count) + "개월 연속") {
+                        ForEach(bill.rows) { row in
+                            Button {
+                                state.editor = row
+                            } label: {
+                                LabeledContent(Seoul.text(row.date, "M월 d일"), value: row.value.won)
+                            }
+                        }
+                        Text("항목을 누르면 고정비 여부를 바꿀 수 있어요. 예상 고정비에는 포함하지 않아요.").font(.footnote)
+                    }
+                    Button("이 제안 닫기") {
+                        state.transferAction("제안을 닫았어요") { try $0.dismissBill(bill) }
+                    }.buttonStyle(.borderless)
+                }
+            }
+            if state.recurring.suggestions.isEmpty && state.variableBills.isEmpty {
                 ContentUnavailableView("정기결제 제안을 모두 확인했어요", systemImage: "checkmark.circle")
                     .accessibilityIdentifier("recurringDone")
-            } else {
+            } else if !state.recurring.suggestions.isEmpty {
                 Text("같은 곳에 같은 금액을 두 달 이상 연속으로 냈어요. 자동이체나 정기결제라면 고정비로 분류해 보세요.")
                     .font(.subheadline).foregroundStyle(.secondary)
                 ForEach(state.recurring.suggestions) { series in
@@ -69,6 +86,7 @@ struct RecurringView: View {
                             Text("\(series.months)개월 연속 · \(series.payments.count)건").font(.subheadline)
                                 .foregroundStyle(theme.ink)
                         }
+                        Text(series.pattern).font(.footnote)
                         DisclosureGroup("결제 내역 확인") {
                             ForEach(series.payments) { row in
                                 VStack(alignment: .leading, spacing: 4) {

@@ -80,6 +80,9 @@ struct EntryEditor: View {
     @State private var digits: String
     @Environment(\.chagokTheme) private var theme
     @State private var expanded = false
+    @State private var line = ""
+    @State private var reading = false
+    @State private var inputMessage = ""
     @State private var remember = false
     @State private var saving = false
     @State private var error: String?
@@ -94,12 +97,16 @@ struct EntryEditor: View {
     init(entry: Entry) {
         self.entry = entry
         _expanded = State(initialValue: entry.proposal?.warnings.contains("날짜 확인") == true)
+        _remember = State(initialValue: entry.proposal?.optedIn == true)
         _row = State(initialValue: entry)
         _digits = State(initialValue: entry.amount.map { String($0) } ?? "")
     }
     private var proposed: Bool { entry.proposal != nil || (existing && !entry.confirmed) }
     private var existing: Bool { state.book.item(row.id) != nil }
-    private var dirty: Bool { row != entry || digits != (entry.amount.map { String($0) } ?? "") || remember }
+    private var dirty: Bool {
+        !line.isEmpty || row != entry || digits != (entry.amount.map { String($0) } ?? "")
+            || remember != (entry.proposal?.optedIn == true)
+    }
     private var valid: Bool {
         guard let n = Int64(digits) else { return false }
         return n > 0 && n <= .limit
@@ -142,6 +149,15 @@ struct EntryEditor: View {
                     if !valid && !digits.isEmpty {
                         Text(LedgerError.amount.rawValue).font(.footnote).foregroundStyle(.red)
                     }
+                    if !existing && !proposed && row.kind != .refund {
+                        DisclosureGroup("한 줄로 입력") {
+                            TextField("어제 점심 김밥 5천 원 현금", text: $line)
+                                .accessibilityIdentifier("sentence")
+                            Button(reading ? "읽는 중…" : "입력란에 채우기") { fill() }
+                                .disabled(reading || line.isEmpty).accessibilityIdentifier("fillEntry")
+                            if !inputMessage.isEmpty { Text(inputMessage).font(.footnote) }
+                        }
+                    }
                     if row.kind == .refund { refundLink } else { fields }
                 }
                 Section {
@@ -166,7 +182,7 @@ struct EntryEditor: View {
                     if existing {
                         Text(
                             row.source + " · " + Seoul.text(row.date, "yyyy. M. d. HH:mm")
-                                + (row.estimated ? " (수신 시각 기준)" : ""))
+                                + (row.estimated ? " (시각 추정)" : ""))
                     }
                 }
                 if existing && row.kind == .expense && entry.confirmed {
@@ -219,7 +235,7 @@ struct EntryEditor: View {
             } message: {
                 Text(error ?? "")
             }
-            .sheet(isPresented: $findOriginal) { OriginalPicker(row: row) { row.original = $0.id } }
+            .sheet(isPresented: $findOriginal) { OriginalPicker(row: row, amount: Int64(digits)) { row.original = $0.id } }
             .sheet(isPresented: $refunding) {
                 EntryEditor(
                     entry: Entry(
@@ -237,6 +253,42 @@ struct EntryEditor: View {
         }
     }
 
+    private func fill() {
+        let snapshot = row
+        let original = digits
+        let text = line
+        let rules = state.book.prefs.rules
+        let now = Date()
+        guard let simple = KoreanInput.draft(text, now: now, rules: rules) else {
+            inputMessage = "한 건씩 금액에 원을 붙여 주세요. 이체나 환불은 직접 입력해 주세요."
+            return
+        }
+        reading = true
+        Task {
+            defer { reading = false }
+            var parsed = simple
+            if simple.category == "미분류", let hint = await DeviceAssistant.interpret(text),
+                let improved = KoreanInput.draft(text, now: now, rules: rules, hint: hint)
+            {
+                parsed = improved
+            }
+            guard line == text, digits == original, row == snapshot, !saving, !Task.isCancelled else {
+                return
+            }
+            digits = String(parsed.value)
+            row.date = parsed.date
+            row.estimated = true
+            row.kind = parsed.kind
+            row.original = nil
+            row.merchant = parsed.merchant
+            if !selectedCategory { row.category = parsed.category }
+            if !typedMethod { row.method = parsed.method }
+            line = ""
+            inputMessage =
+                Seoul.text(parsed.date, "M월 d일") + " · " + parsed.kind.rawValue + " · "
+                + parsed.value.won + " " + row.method + " · 확인하고 저장해 주세요."
+        }
+    }
     @ViewBuilder private var fields: some View {
         Picker("유형", selection: $row.kind) {
             ForEach([Kind.expense, .income, .transfer, .settlement], id: \.self) { Text($0.rawValue).tag($0) }
@@ -275,6 +327,10 @@ struct EntryEditor: View {
                 })
         ) {
             ForEach(categories, id: \.self) { Text($0).tag($0) }
+        }
+        if let rule = row.correction {
+            Toggle("다음에도 이렇게 제안", isOn: $remember)
+            Text(rule.scope + " · 확정할 때 사용처, 분류와 통계 설정을 기억해요.").font(.caption)
         }
         if !proposed && selectedCategory && !row.key.isEmpty { Toggle("다음부터 이 사용처에 적용", isOn: $remember) }
     }
@@ -320,18 +376,29 @@ struct OriginalPicker: View {
     @Environment(Wallet.self) private var state
     @Environment(\.dismiss) private var dismiss
     let row: Entry
-    var requireCoverage = false
+    let amount: Int64?
     let onSelect: (Entry) -> Void
     @State private var query = ""
+    @State private var suggestedName: String?
     private var matches: [Entry] {
-        state.book.rows.filter {
+        var used = [UUID: Int64]()
+        for entry in state.book.rows where entry.confirmed && entry.kind == .refund && entry.id != row.id {
+            if let parent = entry.original { used[parent, default: 0] += entry.value }
+        }
+        let required = max(1, amount ?? 1)
+        return state.book.rows.filter {
             $0.confirmed && $0.kind == .expense && $0.date <= row.date
-                && state.book.available($0.id, ignoring: row.id) >= (requireCoverage ? row.value : 1)
+                && $0.value - (used[$0.id] ?? 0) >= required
                 && (query.isEmpty || $0.display.localizedCaseInsensitiveContains(query)
                     || String($0.value).contains(query))
         }.sorted { a, b in
-            let x = (a.key == row.key ? 2 : 0) + (a.value == row.value ? 1 : 0)
-            let y = (b.key == row.key ? 2 : 0) + (b.value == row.value ? 1 : 0)
+            if let suggestedName, query.isEmpty,
+                (a.merchant == suggestedName) != (b.merchant == suggestedName)
+            {
+                return a.merchant == suggestedName
+            }
+            let x = (a.key == row.key ? 4 : a.related(to: row) ? 2 : 0) + (a.value == amount ? 1 : 0)
+            let y = (b.key == row.key ? 4 : b.related(to: row) ? 2 : 0) + (b.value == amount ? 1 : 0)
             return x == y ? a.date > b.date : x > y
         }
     }
@@ -344,11 +411,20 @@ struct OriginalPicker: View {
                 } label: {
                     VStack(alignment: .leading) {
                         Text(base.display + " · " + base.value.won)
+                        if row.key != base.key && (base.related(to: row) || suggestedName == base.merchant) {
+                            Text("비슷한 이름 · 원거래인지 확인해 주세요").font(.caption)
+                        }
                         Text(Seoul.text(base.date, "yyyy. M. d. HH:mm")).font(.caption)
                     }
                 }
             }.searchable(text: $query, prompt: "사용처 또는 금액")
                 .navigationTitle("원거래 선택")
+                .task(id: row.id) {
+                    let eligible = matches
+                    guard !eligible.contains(where: { $0.related(to: row) }) else { return }
+                    let options = eligible.map(\.merchant).filter { !$0.isEmpty }
+                    suggestedName = await DeviceAssistant.similarName(row.merchant, among: options)
+                }
                 .overlay {
                     if matches.isEmpty { ContentUnavailableView("환불 가능한 거래가 없어요", systemImage: "receipt") }
                 }

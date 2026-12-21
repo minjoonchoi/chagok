@@ -7,6 +7,7 @@ struct CaptureText: Sendable {
     var y: Double
     var height: Double
     var confidence: Double = 1
+    var width: Double = 0
 }
 
 enum CaptureProfile: String, CaseIterable, Identifiable, Sendable {
@@ -46,6 +47,8 @@ enum CaptureProfile: String, CaseIterable, Identifiable, Sendable {
 
 struct Candidate: Identifiable, Sendable {
     var row: Entry
+    var imageY: Double?
+    var nearby: [CaptureText] = []
     var modelLine: String?
     var choices: [Int64]?
     let page: Int
@@ -205,7 +208,36 @@ enum CaptureParser {
                     || value.contains("+") || value.contains("-")
             }
             guard let amount = amounts.first else {
-                if !label(editable, profile: profile).isEmpty && !s.contains("잔액") && !s.contains("내역") {
+                // A legible, dated card approval with no amount needs manual review.
+                // Let the normal join win when a neighbouring amount may belong to this name.
+                let title = label(editable, profile: profile)
+                let nextHasPrice =
+                    index + 1 < items.count && items[index + 1].y - line.y < 3.5 * line.h
+                    && items[index + 1].value.range(
+                        of: #"\d[\d,]*\s*원|₩|\d,\d{3}"#, options: .regularExpression) != nil
+                if profile.isCard, let d = day, let t = clock(s), !nextHasPrice, !title.isEmpty,
+                    title.allSatisfy({ $0.isLetter || $0 == " " }),
+                    s.contains("승인") || s.contains("일시불"),
+                    !["취소", "거절", "환불", "실패", "예정", "번호", "잔액", "인증", "비밀"].contains(where: s.contains)
+                {
+                    let fields = DateComponents(year: year, month: month, day: d, hour: t.0, minute: t.1)
+                    if let date = calendar.date(from: fields), date <= now,
+                        calendar.date(date, matchesComponents: fields)
+                    {
+                        let draft = Entry(
+                            author: prefs.author, date: date, received: now, amount: nil,
+                            merchant: title, category: Parser.classify(title, prefs.rules), method: "카드",
+                            source: profile.rawValue + " 캡처", review: .amount)
+                        var issues = ["금액 확인"]
+                        if weakDate || (!explicitYear && month != calendar.component(.month, from: base)) {
+                            issues.append("날짜 확인")
+                        }
+                        output.append(Candidate(row: draft, imageY: line.y, page: page, warnings: issues))
+                        previous = nil
+                        continue
+                    }
+                }
+                if !title.isEmpty && !s.contains("잔액") && !s.contains("내역") {
                     previous = line
                 } else {
                     previous = nil
@@ -240,6 +272,7 @@ enum CaptureParser {
             }
             if name.isEmpty && !money.contains("+") && !money.contains("-") && !s.contains("입금")
                 && !s.contains("출금") && !s.contains("승인") && !s.contains("결제")
+                && !(day != nil && money.contains("원") && !s.contains("잔액") && !s.contains("합계"))
             {
                 continue
             }
@@ -263,7 +296,8 @@ enum CaptureParser {
             } else if combined.contains("입금") || combined.contains("받은 돈") || money.contains("+") {
                 kind = .income
             } else if profile.isCard || combined.contains("승인") || combined.contains("결제")
-                || combined.contains("일시불") || combined.contains("출금") || combined.contains("자동납부") || money.contains("-")
+                || combined.contains("일시불") || combined.contains("출금") || combined.contains("자동납부")
+                || money.contains("-")
             {
                 kind = .expense
             } else {
@@ -301,17 +335,43 @@ enum CaptureParser {
                 row.review = kind == .income ? .incoming : .transfer
             }
             var options: [Int64] = []
-            if amounts.count > 1 && row.kind == .expense && row.move == nil && !warnings.contains("원화 금액 확인") {
+            if amounts.count > 1 && row.kind == .expense && row.move == nil && !warnings.contains("원화 금액 확인")
+            {
                 for match in amounts {
                     if let value = Int64(match.0.filter(\.isNumber)), value > 0 && value <= .limit,
-                        !options.contains(value) { options.append(value) }
+                        !options.contains(value)
+                    {
+                        options.append(value)
+                    }
                 }
             }
             let choices = (2...6).contains(options.count) ? options : nil
-            if choices != nil { row.amount = nil; row.review = .amount }
+            if choices != nil {
+                row.amount = nil
+                row.review = .amount
+            }
             let modelLine = row.kind == .expense && row.move == nil ? NoticePreview.redact(combined) : nil
-            output.append(Candidate(row: row, modelLine: modelLine, choices: choices,
-                page: page, warnings: warnings, selected: warnings.isEmpty))
+            // Only isolated, nearby name fragments may be used as visual evidence.
+            var nearby = [CaptureText]()
+            if name.isEmpty && modelLine != nil {
+                for token in tokens where abs(token.y - line.y) <= min(0.06, 3.4 * line.h) {
+                    let t = token.text
+                    guard (2...28).contains(t.count), t.allSatisfy({ $0.isLetter || $0 == " " }),
+                        t.range(of: header, options: .regularExpression) == nil,
+                        !["잔액", "인증", "계좌", "번호", "고객", "안내", "이용", "은행", "비밀번호"].contains(where: t.contains),
+                        label(t, profile: profile) == t,
+                        !items.contains(where: {
+                            abs($0.y - token.y) < abs(line.y - token.y) && $0.value.contains("원")
+                        })
+                    else { continue }
+                    nearby.append(token)
+                    if nearby.count == 4 { break }
+                }
+            }
+            output.append(
+                Candidate(
+                    row: row, imageY: line.y, nearby: nearby, modelLine: modelLine, choices: choices,
+                    page: page, warnings: warnings, selected: warnings.isEmpty))
         }
         return output
     }

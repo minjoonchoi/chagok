@@ -249,7 +249,33 @@ private struct RulesView: View {
     @Environment(Wallet.self) private var state
     var body: some View {
         List {
-            if state.book.prefs.rules.isEmpty {
+            let saved = state.book.prefs.corrections ?? [:]
+            ForEach(saved.keys.sorted(), id: \.self) { key in
+                if let rule = saved[key] {
+                    Menu {
+                        ForEach(categories, id: \.self) { category in
+                            Button(category) {
+                                var copy = rule
+                                copy.category = category
+                                change(key, copy)
+                            }
+                        }
+                        Button(rule.excluded ? "통계에 포함" : "통계에서 제외") {
+                            var copy = rule
+                            copy.excluded.toggle()
+                            change(key, copy)
+                        }
+                        Button("규칙 해제", role: .destructive) { change(key, nil) }
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text(rule.scope)
+                            Text(rule.merchant + " · " + rule.category + (rule.excluded ? " · 통계 제외" : ""))
+                                .font(.caption)
+                        }
+                    }
+                }
+            }
+            if state.book.prefs.rules.isEmpty && saved.isEmpty {
                 ContentUnavailableView(
                     "저장된 규칙이 없어요", systemImage: "tag",
                     description: Text("거래를 열고 분류를 바꾼 뒤 ‘다음부터 이 사용처에 적용’을 켜세요."))
@@ -263,6 +289,13 @@ private struct RulesView: View {
                 }
             }
         }.navigationTitle("분류 규칙")
+    }
+    private func change(_ key: String, _ value: Correction?) {
+        Task {
+            do { try await state.configure { $0.corrections?[key] = value } } catch {
+                state.problem = error.localizedDescription
+            }
+        }
     }
     private func update(_ key: String, _ value: String?) {
         Task {

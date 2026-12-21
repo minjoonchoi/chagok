@@ -9,9 +9,11 @@ struct NoticeComparison: View {
         if let notice = row.proposal?.notice, !notice.text.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 let title = row.source == "거래 문자" ? "문자 원문" : "알림 원문"
-                Label(title + " · " + row.source + " · " + Seoul.stamp(row.received),
-                    systemImage: row.source == "거래 문자" ? "message" : "bell")
-                    .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Label(
+                    title + " · " + row.source + " · " + Seoul.stamp(row.received),
+                    systemImage: row.source == "거래 문자" ? "message" : "bell"
+                )
+                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 if phase == .active {
                     if !notice.title.isEmpty { Text(verbatim: notice.title).fontWeight(.semibold) }
                     if !notice.subtitle.isEmpty { Text(verbatim: notice.subtitle) }
@@ -105,7 +107,9 @@ struct InboxView: View {
                                                 }
                                             }
                                             NoticeComparison(row: row)
-                                            if let prior = state.book.item(row.duplicateOf) { NoticeComparison(row: prior) }
+                                            if let prior = state.book.item(row.duplicateOf) {
+                                                NoticeComparison(row: prior)
+                                            }
                                             ReviewLine(row: row)
                                             RecurringChoice(row: row, busy: $busy)
                                         }
@@ -228,7 +232,15 @@ struct InboxView: View {
         }
         .navigationTitle("거래 제안").navigationBarTitleDisplayMode(.inline)
         .onAppear { if scope == nil { scope = ids } }
-        .sheet(isPresented: $original) { OriginalCaptures(photos: photos) }
+        .sheet(isPresented: $original) {
+            let remaining = items.filter { !postponed.contains($0.id) }
+            let focus =
+                listMode ? nil : (remaining.first(where: { $0.review == .duplicate }) ?? remaining.first)
+            let pages = items.compactMap { $0.proposal?.page }
+            OriginalCaptures(
+                photos: photos, focusPage: focus?.proposal?.page ?? 1, focusY: focus?.proposal?.imageY,
+                counts: Dictionary(grouping: pages, by: { $0 }).mapValues { $0.count })
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(listMode ? "한 건씩" : "목록", systemImage: listMode ? "rectangle.stack" : "list.bullet") {
@@ -497,16 +509,16 @@ private struct SwipeProposal: View {
     }
 
     private var swipeGesture: some Gesture {
-            DragGesture(minimumDistance: 15, coordinateSpace: .global)
-                .updating($drag) { value, shift, _ in shift = value.translation }
-                .onEnded { value in
-                    if let d = ProposalSwipe.direction(
-                        x: Double(value.translation.width), y: Double(value.translation.height)),
-                        allowed(d)
-                    {
-                        decide(d)
-                    }
+        DragGesture(minimumDistance: 15, coordinateSpace: .global)
+            .updating($drag) { value, shift, _ in shift = value.translation }
+            .onEnded { value in
+                if let d = ProposalSwipe.direction(
+                    x: Double(value.translation.width), y: Double(value.translation.height)),
+                    allowed(d)
+                {
+                    decide(d)
                 }
+            }
     }
 
     private var face: some View {
@@ -514,7 +526,23 @@ private struct SwipeProposal: View {
             summary
             if showsPresets {
                 NoticeComparison(row: row).simultaneousGesture(swipeGesture)
-                if duplicate, let prior { NoticeComparison(row: prior).simultaneousGesture(swipeGesture) }
+                if duplicate, let prior {
+                    NoticeComparison(row: prior).simultaneousGesture(swipeGesture)
+                    Text(row.duplicateReason(prior)).font(.footnote.bold())
+                    if prior.selectable && prior.kind == .expense && row.kind == .expense
+                        && !row.key.isEmpty && row.key != prior.key
+                    {
+                        Button("먼저 온 제안에 ‘" + row.merchant + "’ 사용") {
+                            let current = row
+                            state.transferAction("먼저 온 제안의 이름을 바꿨어요") {
+                                try $0.useDuplicateName(current, prior: prior)
+                            }
+                        }.frame(minHeight: 44)
+                    }
+                }
+                if row.proposal?.personal == true {
+                    Label("내가 정한 규칙 적용", systemImage: "person.crop.circle").font(.caption)
+                }
                 if row.proposal?.assisted == true {
                     Label("기기에서 AI로 보완한 제안", systemImage: "sparkles")
                         .font(.caption).foregroundStyle(theme.ink)
@@ -523,6 +551,19 @@ private struct SwipeProposal: View {
                     amountChoices(options)
                 }
                 presets
+                RelatedCategory(row: row).disabled(busy)
+                if let rule = row.correction {
+                    Button {
+                        let current = row
+                        state.transferAction("확정할 때 규칙을 반영해요") { try $0.rememberOnConfirmation(current) }
+                    } label: {
+                        Label(
+                            "다음에도 " + rule.category + "로 · " + rule.scope,
+                            systemImage: row.proposal?.optedIn == true ? "checkmark.circle.fill" : "circle"
+                        )
+                        .font(.footnote).frame(minHeight: 44)
+                    }.disabled(busy)
+                }
             }
             RecurringChoice(row: row, busy: $busy)
         }.padding(16).frame(maxWidth: .infinity, minHeight: 235)
@@ -570,7 +611,12 @@ private struct SwipeProposal: View {
     }
     private var purpose: String? {
         if row.needsKindChoice {
-            if let kind = row.proposal?.suggestedKind { return "AI 추천 · " + kind.rawValue + "  맞는 유형을 골라 주세요" }
+            if let previous = state.book.previousPurpose(row) {
+                return "같은 상대와 금액을 지난번에는 ‘" + previous.rawValue + "’로 기록했어요"
+            }
+            if let kind = row.proposal?.suggestedKind {
+                return "AI 추천 · " + kind.rawValue + "  맞는 유형을 골라 주세요"
+            }
             switch row.review {
             case .incoming: return "어떤 입금인가요?"
             case .transfer: return "어떤 송금인가요?"
@@ -636,7 +682,7 @@ private struct SwipeProposal: View {
         }
         .disabled(busy || leaving != nil)
         .sheet(isPresented: $pickingOriginal) {
-            OriginalPicker(row: row, requireCoverage: true) { base in
+            OriginalPicker(row: row, amount: row.amount) { base in
                 apply(.refund, original: base)
             }
         }
@@ -764,6 +810,38 @@ private struct SwipeProposal: View {
                 await state.refresh()
                 message = error.localizedDescription
             }
+        }
+    }
+}
+
+private struct RelatedCategory: View {
+    @Environment(Wallet.self) private var state
+    let row: Entry
+    @State private var match: Correction?
+    var body: some View {
+        let options = state.book.aliasOptions(row)
+        VStack(spacing: 0) {
+            if let match, options.contains(match) {
+                Button("‘" + match.original + "’처럼 " + match.category + "로 변경") {
+                    let snapshot = row
+                    state.transferAction("이 제안의 분류를 바꿨어요") {
+                        try $0.useSimilarCategory(match, for: snapshot)
+                    }
+                }.font(.footnote).frame(minHeight: 44)
+            }
+        }.task(id: row) {
+            match = nil
+            guard !options.isEmpty else { return }
+            if let nearby = options.first(where: { rule in
+                var original = row
+                original.merchant = rule.original
+                return row.related(to: original)
+            }) {
+                match = nearby
+                return
+            }
+            let result = await DeviceAssistant.similarName(row.merchant, among: options.map(\.original))
+            if !Task.isCancelled, let result { match = options.first { $0.original == result } }
         }
     }
 }

@@ -34,6 +34,18 @@ struct CalendarHistory: View {
             }
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .environment(\.layoutDirection, .leftToRight)
+            if let peak = calendar.days.max(by: { $0.totals.spend < $1.totals.spend }), peak.totals.spend > 0
+            {
+                Button {
+                    selection = peak.id
+                    revealDetails()
+                } label: {
+                    Label(
+                        "가장 많이 쓴 날 · " + Seoul.text(peak.id, "M월 d일") + " · " + peak.totals.spend.won,
+                        systemImage: "calendar"
+                    ).font(.subheadline).frame(minHeight: 44)
+                }.buttonStyle(.borderless)
+            }
             Text("순지출 · +수입  /  10만 원부터 반올림해요")
                 .font(.caption).foregroundStyle(.secondary)
         }
