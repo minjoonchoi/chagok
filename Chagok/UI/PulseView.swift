@@ -37,11 +37,14 @@ struct QuizView: View {
 struct PulseView: View {
     let pulse: SpendingPulse
     let previous: Int64?
+    @Environment(Wallet.self) private var state
+    @State private var headline: String?
     @Environment(\.chagokTheme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var expanded = false
     var body: some View {
+        let report = MonthlyReview(state.book, month: state.month, filter: state.analysis, now: state.clock)
         VStack(alignment: .leading, spacing: 12) {
             let layout =
                 typeSize.isAccessibilitySize
@@ -67,14 +70,27 @@ struct PulseView: View {
             } else {
                 Text("확정 기록 \(pulse.count)건 · 순지출 \(pulse.totals.spend.won)").font(.subheadline)
             }
+            if report.lines.count > 1 {
+                Text(headline ?? report.lines[1]).font(.subheadline).fixedSize(
+                    horizontal: false, vertical: true
+                )
+                .task(id: report) {
+                    headline = nil
+                    let choice = await DeviceAssistant.highlight(report)
+                    if !Task.isCancelled { headline = choice }
+                }
+            }
             if !pulse.filtered {
                 Divider()
                 Label(pulse.balance, systemImage: "wallet.pass").font(.subheadline.weight(.medium))
             }
         }.monospacedDigit().padding(16).background(theme.wash, in: RoundedRectangle(cornerRadius: 24))
             .listRowSeparator(.hidden)
-        DisclosureGroup("비교 기준과 지난달 지출", isExpanded: $expanded) {
-            if let previous {
+        DisclosureGroup("차곡이의 월간 리포트", isExpanded: $expanded) {
+            if expanded {
+                MonthlyDetails(report: report)
+            }
+            if let previous, report.lines.count == 1 && report.mean == nil {
                 Text(
                     previous == 0
                         ? "지난달과 같아요" : "지난달보다 \(abs(previous).won) " + (previous > 0 ? "더 썼어요" : "덜 썼어요"))
@@ -92,6 +108,54 @@ struct PulseView: View {
                 ProgressView(value: Double(value), total: Double(high)).tint(color)
                     .animation(reduced ? nil : .smooth(duration: 0.28), value: value).accessibilityHidden(
                         true)
+            }
+        }
+    }
+}
+
+private struct MonthlyDetails: View {
+    let report: MonthlyReview
+    @Environment(Wallet.self) private var state
+    @State private var factor = 100
+    var body: some View {
+        ForEach(report.lines, id: \.self) { line in Text(line) }
+        if let average = report.mean {
+            LabeledContent("결제당 평균 · 환불 전", value: average.won)
+            LabeledContent("주말 순지출", value: report.weekend.won)
+        }
+        if let change = report.change { LabeledContent("결제액 변화", value: change) }
+        if let pace = report.pace, report.remainingDays > 0 {
+            let daily = pace * Int64(factor) / 100
+            if let total = report.project(daily: daily) {
+                VStack(alignment: .leading, spacing: 8) {
+                    LabeledContent("월말 예상 순지출", value: total.won).bold()
+                    Picker("하루 변동비", selection: $factor) {
+                        Text("20% 절약").tag(80)
+                        Text("지금처럼").tag(100)
+                        Text("20% 증가").tag(120)
+                    }.pickerStyle(.segmented)
+                    Text(
+                        "오늘까지 \(report.spend.won) + 예상 고정비 \(report.pending.won) + 내일부터 \(report.remainingDays)일간 하루 \(daily.won)"
+                    ).font(.caption)
+                    if let limit = state.book.prefs.budgets[state.key] {
+                        Text("예산보다 " + abs(limit - total).won + (limit >= total ? " 남을 수 있어요" : " 초과할 수 있어요"))
+                    }
+                }.monospacedDigit()
+            }
+        }
+        if let amount = report.typical, state.book.prefs.budgets[state.key] == nil {
+            VStack(alignment: .leading) {
+                Text("최근 3개월 중 결제 기록이 있는 달의 평균 순지출이에요.").font(.caption)
+                Button("이번 달 예산을 \(amount.won)으로 설정") {
+                    let key = state.key
+                    Task {
+                        do {
+                            try await state.configure {
+                                if $0.budgets[key] == nil { $0.budgets[key] = amount }
+                            }
+                        } catch { state.problem = error.localizedDescription }
+                    }
+                }.frame(minHeight: 44).buttonStyle(.borderless)
             }
         }
     }

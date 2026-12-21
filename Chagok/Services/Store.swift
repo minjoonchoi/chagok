@@ -173,6 +173,12 @@ actor Store {
         static func demo() throws -> Ledger {
             var book = Ledger()
             let now = Date()
+            if ProcessInfo.processInfo.arguments.contains("-bundle") {
+                for source in ["가상카드","토스","거래 문자"] {
+                    _ = try book.ingest(Notice(title:"봄식당",body:"카드 승인 12,500원",source:source,time:now))
+                }
+                return book
+            }
             if ProcessInfo.processInfo.arguments.contains("-recurring") {
                 for offset in [-2, -1] {
                     try book.put(Entry(author: book.prefs.author, date: Seoul.offset(now, offset),

@@ -60,7 +60,7 @@ extension Entry {
             && (review == .transfer || review == .incoming)
     }
     var canLearn: Bool { !key.isEmpty && !["알림", "입금", "출금", "송금", "이체", "은행", "계좌", "내계좌"].contains(key) }
-    var dayOnly: Bool { estimated && source.hasSuffix("캡처") }
+    var dayOnly: Bool { estimated && (source.hasSuffix("캡처") || source.hasPrefix("카드 명세서")) }
     var paymentKey: String {
         var name = key
         for prefix in [

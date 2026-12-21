@@ -8,6 +8,10 @@ enum VisionReader {
     static func scan(_ data: Data, profile: CaptureProfile, base: Date, page: Int, prefs: Preferences)
         async throws -> [Candidate]
     {
+        let blocks = try await recognize(data)
+        return CaptureParser.parse(blocks, profile: profile, base: base, page: page, prefs: prefs)
+    }
+    static func recognize(_ data: Data) async throws -> [CaptureText] {
         try Task.checkCancellation()
         return try autoreleasepool {
             guard let source = CGImageSourceCreateWithData(data as CFData, nil),
@@ -37,7 +41,7 @@ enum VisionReader {
                     height: Double(rect.height), confidence: Double(token.confidence),
                     width: Double(rect.width))
             }
-            return CaptureParser.parse(blocks, profile: profile, base: base, page: page, prefs: prefs)
+            return blocks
         }
     }
 }

@@ -74,6 +74,8 @@ struct Entry: Identifiable, Equatable, Codable, Sendable {
     var deleted = false
     var move: Movement?
     var proposal: Proposal?
+    var wasCorrected: Bool?
+    var parts: [PurchasePart]?
     var confirmed: Bool { !deleted && review == .ready && proposal == nil }
     var display: String { merchant.isEmpty ? kind.rawValue : merchant }
     var value: Int64 { amount ?? 0 }
@@ -96,6 +98,7 @@ struct Preferences: Codable, Equatable, Sendable {
 }
 
 enum LedgerError: String, Error, LocalizedError {
+    case parts = "품목 이름과 금액을 확인해 주세요. 품목 합계는 결제액과 같아야 해요."
     case conflictingRules = "같은 사용처에 다른 규칙을 선택했어요. 한 건씩 확인해 주세요."
     case amount = "1원부터 999,999,999,999원까지 입력해 주세요."
     case linked = "연결된 환불을 먼저 수정해 주세요."
@@ -113,6 +116,7 @@ struct Filter: Equatable, Hashable, Sendable {
     var fixed: Bool?
     var includeExcluded = false
     var merchant: String?
+    var brand: String?
     var spendingOnly = false
     var weekendOnly = false
     var minimum: Int64?
@@ -121,7 +125,9 @@ struct Filter: Equatable, Hashable, Sendable {
     var omitMealAllowance = false
     var active: Bool { self != Filter() }
     func accepts(_ row: Entry) -> Bool {
-        if weekendOnly && ![1,7].contains(Seoul.calendar.component(.weekday, from: row.date)) { return false }
+        if weekendOnly && ![1, 7].contains(Seoul.calendar.component(.weekday, from: row.date)) {
+            return false
+        }
         if let minimum, row.value < minimum { return false }
         if let maximum, row.value > maximum { return false }
         if deliveryOnly && !row.isDelivery { return false }
@@ -130,6 +136,7 @@ struct Filter: Equatable, Hashable, Sendable {
         if let kind, row.kind != kind { return false }
         if let fixed, row.fixed != fixed { return false }
         if let excluded, row.excluded != excluded { return false }
+        if let brand, row.brand != brand { return false }
         if let merchant, row.merchant != merchant { return false }
         if spendingOnly && row.kind != .expense && row.kind != .refund { return false }
         return query.isEmpty
@@ -165,7 +172,8 @@ struct Ledger: Equatable, Sendable {
     {
         let start = Seoul.month(month)
         let end = Seoul.offset(start, 1)
-        return rows.filter {
+        let source = filter.category == nil ? rows : byCategory(rows)
+        return source.filter {
             !$0.shadow && $0.confirmed && $0.date >= start && $0.date < end && $0.date <= now
                 && (!analysis || filter.includeExcluded || !$0.excluded) && filter.accepts($0)
         }.sorted { $0.date == $1.date ? $0.received > $1.received : $0.date > $1.date }

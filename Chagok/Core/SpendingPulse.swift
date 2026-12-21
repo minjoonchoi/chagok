@@ -109,7 +109,7 @@ struct SpendingHighlight: Equatable, Sendable {
         let day = Seoul.calendar.component(.day, from: now)
         let comparison = current ? "지난달 같은 기간" : Seoul.text(previous, "M월")
         func sums(_ date: Date) -> [String: Int64] {
-            let rows = book.list(date, filter, now: now, analysis: true).filter {
+            let rows = book.byCategory(book.list(date, filter, now: now, analysis: true)).filter {
                 ($0.kind == .expense || $0.kind == .refund) && categories.contains($0.category)
                     && $0.category != "미분류" && (!current || Seoul.calendar.component(.day, from: $0.date) <= day)
             }

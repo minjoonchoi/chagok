@@ -74,8 +74,8 @@ enum Parser {
         let uncertain = !(refund || internalMove || incoming || payment || transfer)
         if uncertain {
             // Keep plausible unfamiliar transaction language for a human decision.
-            guard matches(#"(?:에서|에게|으로|한테|님이|출금액|이용액|지출|지급|인출|납부|차감|정산|지불|매입|빠졌|사용액|거래완료|결제처)"#),
-                !matches(#"혜택|쿠폰|할인받|이벤트|안내|명세서|이번\s*달|총\s*사용|이용\s*한도|잔액|잔고|적립금|포인트|추천|청구서|받으세요"#)
+            guard matches(#"(?:에서|에게|으로|한테|님이|출금액|이용액|지출|지급|인출|납부|차감|정산|지불|매입|빠졌|사용액|거래완료|결제처|빠져갔|빠져나왔|이용하셨|사용하셨|구매하셨|처리됐|지불하셨|거래가 완료|이용 완료|차감완료|지불완료|이용하신|빠져나간|정상처리)"#),
+                !matches(#"예상|예고|가능|예정|포인트|적립|준비|요청|대출|혜택|쿠폰|할인받|이벤트|안내|명세서|이번\s*달|총\s*사용|이용\s*한도|잔액|잔고|적립금|포인트|추천|청구서|받으세요"#)
             else { return nil }
         }
         let clean = text.replacingOccurrences(

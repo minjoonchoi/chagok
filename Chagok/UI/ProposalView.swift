@@ -40,6 +40,7 @@ struct InboxView: View {
     @State private var scope: Set<UUID>?
     @State private var skipped = Set<UUID>()
     @State private var listMode = false
+    @State private var separated = Set<UUID>()
     @State private var postponed = Set<UUID>()
     @State private var busy = false
     @State private var original = false
@@ -54,7 +55,7 @@ struct InboxView: View {
         let ready = items.filter(\.selectable)
         let check = items.filter { !$0.selectable }
         let chosen = ready.filter { !skipped.contains($0.id) }
-        let expenses = chosen.filter { $0.kind == .expense }
+        let expenses = chosen.filter { $0.kind == .expense && $0.parts == nil }
         let newcomers = initialIDs == nil && state.book.inbox.contains(where: { !ids.contains($0.id) })
         Group {
             if listMode {
@@ -203,14 +204,22 @@ struct InboxView: View {
                                 }
                                 Button("나중에") { postponed.insert(row.id) }.frame(minHeight: 44)
                             }
-                            SwipeProposal(
-                                row: row, prior: state.book.item(row.duplicateOf), busy: $busy,
-                                message: $message
-                            )
-                            .id(
-                                "\(row.id)-\(row.revision)-\(state.book.item(row.duplicateOf)?.revision ?? 0)"
-                            )
-                            .transition(reduced ? .identity : .opacity.combined(with: .scale(scale: 0.97)))
+                            if let bundle = NoticeBundle(row, visible: remaining),
+                                !separated.contains(bundle.primary.id)
+                            {
+                                BundleChoice(bundle: bundle) { separated.insert(bundle.primary.id) }.id(
+                                    bundle.primary.id)
+                            } else {
+                                SwipeProposal(
+                                    row: row, prior: state.book.item(row.duplicateOf), busy: $busy,
+                                    message: $message
+                                )
+                                .id(
+                                    "\(row.id)-\(row.revision)-\(state.book.item(row.duplicateOf)?.revision ?? 0)"
+                                )
+                                .transition(
+                                    reduced ? .identity : .opacity.combined(with: .scale(scale: 0.97)))
+                            }
                         } else {
                             Group {
                                 if items.isEmpty {
@@ -341,7 +350,7 @@ private struct ProposalLine: View {
                     }.buttonStyle(.plain).accessibilityHint("제안 수정").accessibilityIdentifier("editProposal")
                     NoticeComparison(row: row)
                     RecurringChoice(row: row, busy: $busy)
-                    if row.kind != .refund {
+                    if row.kind != .refund && row.parts == nil {
                         Menu {
                             ForEach(categories, id: \.self) { category in
                                 Button(category) {
@@ -486,7 +495,7 @@ private struct SwipeProposal: View {
             Text(row.amount?.won ?? "금액 확인 필요").font(.largeTitle.bold()).monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("proposalAmount")
             let metadata = [
-                showsPresets ? "" : row.kind.rawValue, row.kind == .expense ? row.category : "",
+                showsPresets ? "" : row.kind.rawValue, row.kind == .expense ? row.displayCategory : "",
                 row.method, row.excluded ? "통계 제외" : "",
             ].filter { !$0.isEmpty }
             if !metadata.isEmpty { Text(metadata.joined(separator: " · ")).font(.subheadline) }
@@ -551,7 +560,19 @@ private struct SwipeProposal: View {
                     amountChoices(options)
                 }
                 presets
-                RelatedCategory(row: row).disabled(busy)
+                if let note = state.book.reviewNote(row) {
+                    Label(note, systemImage: "info.circle").font(.subheadline)
+                }
+                if row.parts != nil {
+                    Button("품목별 분류 수정") { state.editor = row }
+                } else if let hint = state.book.pattern(for: row) {
+                    Button(hint.label) {
+                        let snapshot = row
+                        state.transferAction("이번 제안에 반영했어요") { try $0.usePattern(hint, for: snapshot) }
+                    }.buttonStyle(.bordered).disabled(busy)
+                } else {
+                    RelatedCategory(row: row).disabled(busy)
+                }
                 if let rule = row.correction {
                     Button {
                         let current = row
@@ -611,6 +632,9 @@ private struct SwipeProposal: View {
     }
     private var purpose: String? {
         if row.needsKindChoice {
+            if let match = state.book.settlementEvidence(row) {
+                return "\(Seoul.text(match.date,"M월 d일")) \(match.display) \(match.value.won) 결제와 관련된 정산인가요?"
+            }
             if let previous = state.book.previousPurpose(row) {
                 return "같은 상대와 금액을 지난번에는 ‘" + previous.rawValue + "’로 기록했어요"
             }
@@ -754,7 +778,7 @@ private struct SwipeProposal: View {
                     state.editor = row
                 }
                 .frame(minHeight: 44).accessibilityIdentifier("editProposal")
-                if row.selectable && row.kind == .expense {
+                if row.selectable && row.kind == .expense && row.parts == nil {
                     Menu {
                         ForEach(categories, id: \.self) { category in
                             Button(category) {

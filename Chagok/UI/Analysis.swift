@@ -166,12 +166,13 @@ struct AnalysisView: View {
     private func groups(_ base: Filter, byShop: Bool) -> [Breakdown] {
         var scope = base
         scope.spendingOnly = true
-        let rows = state.book.list(state.month, scope, now: state.clock, analysis: true)
-        let all = Dictionary(grouping: rows) { byShop ? $0.merchant : $0.category }
+        let baseRows = state.book.list(state.month, scope, now: state.clock, analysis: true)
+        let rows = byShop ? baseRows : state.book.byCategory(baseRows)
+        let all = Dictionary(grouping: rows) { byShop ? $0.brand : $0.category }
         var result = [Breakdown]()
         for (title, group) in all where !title.isEmpty {
             var selected = scope
-            if byShop { selected.merchant = title } else { selected.category = title }
+            if byShop { selected.brand = title } else { selected.category = title }
             result.append(
                 Breakdown(
                     title: title, date: state.month, filter: selected, totals: Totals(group, include: true)))

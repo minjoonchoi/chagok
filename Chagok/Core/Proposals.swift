@@ -26,7 +26,7 @@ extension Entry {
             && (kind != .refund || original != nil)
     }
     var proposalContext: String {
-        let photo = proposal?.page.map { " · 사진 \($0)" } ?? ""
+        let photo = proposal?.page.map { source == "카드 명세서 PDF" ? " · \($0)쪽" : " · 사진 \($0)" } ?? ""
         return source + photo + " · " + Seoul.text(date, dayOnly ? "yyyy.M.d" : "yyyy.M.d HH:mm")
             + (estimated && !dayOnly ? "경" : "")
     }
@@ -43,7 +43,7 @@ extension Ledger {
                 throw LedgerError.changed
             }
             row.proposal = Proposal(
-                page: candidate.page, amountChoices: candidate.choices,
+                page: candidate.page > 0 ? candidate.page : nil, amountChoices: candidate.choices,
                 warnings: candidate.warnings.filter { $0 != "송금 용도 확인" })
             row.proposal?.imageY = candidate.imageY
             next.personalize(&row)
@@ -88,7 +88,11 @@ extension Ledger {
                 other.proposal?.separateFrom.contains(row.id) != true,
                 other.distinctFrom?.contains(row.id) != true, row.distinctFrom?.contains(other.id) != true
             else { return false }
-            if row.proposal?.page != nil || other.proposal?.page != nil { return Self.overlap(row, other) }
+            if row.proposal?.page != nil || other.proposal?.page != nil || row.source.hasPrefix("카드 명세서")
+                || other.source.hasPrefix("카드 명세서")
+            {
+                return Self.overlap(row, other)
+            }
             return Self.possibleDuplicate(row, other)
         }
     }
@@ -147,6 +151,8 @@ extension Ledger {
             if let separate = row.proposal?.separateFrom, !separate.isEmpty {
                 row.distinctFrom = (row.distinctFrom ?? []).union(separate)
             }
+            row.wasCorrected =
+                row.correction != nil && row.proposal?.initialMerchant == row.merchant ? true : nil
             row.proposal = nil
             try next.put(row, linking: true)
         }
@@ -222,7 +228,7 @@ extension Ledger {
         var before = [Entry]()
         for snapshot in selection {
             guard var row = next.item(snapshot.id), row.revision == snapshot.revision,
-                row.selectable, row.kind == .expense, !row.linked
+                row.selectable, row.kind == .expense, row.parts == nil, !row.linked
             else { throw LedgerError.changed }
             before.append(row)
             row.category = category

@@ -33,6 +33,36 @@ import XCTest
         XCTAssertTrue(amount.waitForNonExistence(timeout: 4))
     }
 
+    func testCommandPreviewAndUndo() {
+        let app=launch(["-fixtures"])
+        XCTAssertTrue(app.buttons["add"].waitForExistence(timeout:6))
+        app.swipeDown()
+        let search=app.searchFields.firstMatch
+        search.tap()
+        search.typeText("봄식당 통계에서 제외해줘")
+        app.buttons["interpretSearch"].tap()
+        let apply=app.buttons["applyEdit"]
+        XCTAssertTrue(apply.waitForExistence(timeout:5))
+        XCTAssertEqual(apply.label,"1건 변경하기")
+        capture("30-change-preview")
+        apply.tap()
+        XCTAssertTrue(app.buttons["실행 취소"].waitForExistence(timeout:5))
+        app.buttons["실행 취소"].tap()
+    }
+
+    func testSingleBundleConfirmation() {
+        let app=launch(["-fixtures","-bundle"])
+        XCTAssertTrue(app.buttons["reviewLink"].waitForExistence(timeout:6))
+        app.buttons["reviewLink"].tap()
+        let button=app.buttons["confirmBundle"]
+        XCTAssertTrue(button.waitForExistence(timeout:6))
+        if !button.isHittable {app.swipeUp()}
+        capture("31-bundle")
+        button.tap()
+        XCTAssertTrue(app.buttons["실행 취소"].waitForExistence(timeout:4))
+        app.buttons["실행 취소"].tap()
+        XCTAssertTrue(button.waitForExistence(timeout:5))
+    }
     func testWeekendFilter() {
         let app = launch(["-fixtures"])
         XCTAssertTrue(app.segmentedControls["historyLayout"].waitForExistence(timeout: 6))

@@ -1,12 +1,15 @@
 import PhotosUI
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct CaptureView: View {
     @Environment(\.chagokTheme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(Wallet.self) private var state
     @Environment(\.dismiss) private var dismiss
+    @State private var filePicker = false
+    @State private var reconciliation: StatementReview?
     @State private var photos: [PhotosPickerItem] = []
     @State private var profile = CaptureProfile.automatic
     @State private var ids: Set<UUID>?
@@ -41,16 +44,19 @@ struct CaptureView: View {
                             }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .contentShape(Rectangle())
                         }.accessibilityIdentifier("choosePhotos").disabled(progress > 0)
+                        Button("카드 명세서 선택", systemImage: "doc.text") { filePicker = true }.disabled(
+                            progress > 0)
                     } header: {
-                        Text("한 번에 최대 10장")
+                        Text("캡처 10장 또는 CSV · TSV · PDF 1개")
                     } footer: {
                         Text(
-                            "읽은 내역은 거래 제안에 모아 두고 확정한 건만 등록해요. 거래 날짜와 금액이 보이는 한 금융 앱의 사진끼리 선택하세요. 앱 이름이 안 보이면 금융 앱을 직접 고르세요. 기기에서만 분석하며 캡처와 인식 원문은 저장하지 않아요."
+                            "날짜와 금액이 보이는 내역을 선택하세요. 이 기기에서 대조하고 확정한 건만 등록해요. PDF는 잠금 없이 10쪽까지, 표는 이용일·가맹점명·이용금액 열이 필요해요."
                         )
                     }
                     if progress > 0 {
                         ProgressView(
-                            "사진 \(progress) / \(photos.count) 읽는 중", value: Double(progress - 1),
+                            photos.isEmpty ? "명세서 읽는 중" : "사진 \(progress) / \(photos.count) 읽는 중",
+                            value: Double(progress - 1),
                             total: Double(max(1, photos.count)))
                         Button("분석 중단") {
                             scanTask?.cancel()
@@ -59,10 +65,22 @@ struct CaptureView: View {
                     }
                     ForEach(failures, id: \.self) { note in Text(note).font(.footnote) }
                     if saving { ProgressView("거래 제안을 모으고 있어요") }
-                }.navigationTitle("캡처 가져오기").navigationBarTitleDisplayMode(.inline)
+                }.navigationTitle("거래 가져오기").navigationBarTitleDisplayMode(.inline)
             }
         }
         .disabled(saving)
+        .fileImporter(
+            isPresented: $filePicker, allowedContentTypes: [.commaSeparatedText, .tabSeparatedText, .pdf]
+        ) { result in
+            guard case let .success(url) = result else { return }
+            readFile(url)
+        }
+        .sheet(item: $reconciliation, onDismiss: { if ids == nil && !saving { photos = [] } }) { review in
+            StatementComparison(review: review) { selected in
+                reconciliation = nil
+                scanTask = Task { await stage(selected) }
+            }
+        }
         .onChange(of: photos) { if !photos.isEmpty && ids == nil { readPhotos() } }
         .onChange(of: phase) { sceneHidden = phase != .active }
         .onDisappear { scanTask?.cancel() }
@@ -88,6 +106,22 @@ struct CaptureView: View {
                     Task { await stage(batch) }
                 }
             #endif
+        }
+    }
+    private func readFile(_ url: URL) {
+        scanTask?.cancel()
+        clear()
+        progress = 1
+        scanTask = Task {
+            do {
+                let input = try await StatementFile.read(url, base: state.month, prefs: state.book.prefs)
+                guard !Task.isCancelled else { return }
+                reconciliation = StatementReview(input, book: state.book)
+            } catch {
+                guard !Task.isCancelled else { return }
+                self.error = (error as? StatementIssue)?.rawValue ?? "파일을 읽지 못했어요. 이 기기에 저장한 파일을 다시 선택해 주세요."
+            }
+            progress = 0
         }
     }
     private func clear() {
@@ -127,7 +161,12 @@ struct CaptureView: View {
                     failures.append("사진 \(i+1) · " + ((error as? CaptureError) ?? .unreadable).rawValue)
                 }
             }
-            if rows.isEmpty { photos = [] } else { await stage(rows) }
+            if rows.isEmpty {
+                photos = []
+            } else {
+                let review = StatementReview(Statement(rows: rows), book: state.book)
+                if review.matched.isEmpty { await stage(review.pending) } else { reconciliation = review }
+            }
             progress = 0
         }
     }

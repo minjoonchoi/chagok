@@ -65,6 +65,7 @@ extension Ledger {
     // Apply all changes to a value copy. The storage owner commits that copy only after success.
     mutating func put(_ input: Entry, remember: Bool = false, linking: Bool = false) throws {
         var row = input
+        guard row.deleted || row.validParts else { throw LedgerError.parts }
         row.author = prefs.author
         if row.deleted { row.proposal = nil }
         row.merchant = Parser.safe(row.merchant)

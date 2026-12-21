@@ -77,6 +77,7 @@ struct EntryEditor: View {
     @Environment(\.dismiss) private var dismiss
     let entry: Entry
     @State private var row: Entry
+    @State private var splitting = false
     @State private var digits: String
     @Environment(\.chagokTheme) private var theme
     @State private var expanded = false
@@ -106,6 +107,11 @@ struct EntryEditor: View {
     private var dirty: Bool {
         !line.isEmpty || row != entry || digits != (entry.amount.map { String($0) } ?? "")
             || remember != (entry.proposal?.optedIn == true)
+    }
+    private var balanced: Bool {
+        var copy = row
+        copy.amount = Int64(digits)
+        return copy.validParts
     }
     private var valid: Bool {
         guard let n = Int64(digits) else { return false }
@@ -161,7 +167,15 @@ struct EntryEditor: View {
                     if row.kind == .refund { refundLink } else { fields }
                 }
                 Section {
+                    if row.parts != nil {
+                        Button("품목별 분류 수정") { splitting = true }
+                        if !balanced { Text("품목 합계를 결제 금액에 맞추거나 품목 분류를 해제해 주세요.").font(.footnote) }
+                    }
                     DisclosureGroup("더 입력하기", isExpanded: $expanded) {
+                        if row.parts == nil && row.kind == .expense && !row.linked {
+                            Button("영수증으로 품목 나누기", systemImage: "receipt") { splitting = true }.disabled(
+                                !valid)
+                        }
                         DatePicker("거래 일시", selection: $row.date, in: ...Date())
                             .onChange(of: row.date) { row.estimated = false }
                         TextField(
@@ -210,7 +224,7 @@ struct EntryEditor: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(proposed ? "적용" : "저장") { persist() }
                         .disabled(
-                            !valid || saving || (row.kind == .refund && row.original == nil)
+                            !valid || !balanced || saving || (row.kind == .refund && row.original == nil)
                                 || ((row.review == .merchant
                                     || row.proposal?.warnings.contains("사용처 확인") == true)
                                     && row.kind == .expense
@@ -235,7 +249,18 @@ struct EntryEditor: View {
             } message: {
                 Text(error ?? "")
             }
-            .sheet(isPresented: $findOriginal) { OriginalPicker(row: row, amount: Int64(digits)) { row.original = $0.id } }
+            .sheet(isPresented: $splitting) {
+                ReceiptEditor(amount: Int64(digits) ?? 0, existing: row.parts) { updated in
+                    row.parts = updated
+                    if updated != nil {
+                        remember = false
+                        selectedCategory = false
+                    }
+                }
+            }
+            .sheet(isPresented: $findOriginal) {
+                OriginalPicker(row: row, amount: Int64(digits)) { row.original = $0.id }
+            }
             .sheet(isPresented: $refunding) {
                 EntryEditor(
                     entry: Entry(
@@ -317,22 +342,24 @@ struct EntryEditor: View {
                     if !selectedCategory { row.category = Parser.classify(name, state.book.prefs.rules) }
                 })
         ).focused($merchantFocus)
-        Picker(
-            "분류",
-            selection: Binding(
-                get: { row.category },
-                set: {
-                    row.category = $0
-                    selectedCategory = true
-                })
-        ) {
-            ForEach(categories, id: \.self) { Text($0).tag($0) }
+        if row.parts == nil {
+            Picker(
+                "분류",
+                selection: Binding(
+                    get: { row.category },
+                    set: {
+                        row.category = $0
+                        selectedCategory = true
+                    })
+            ) {
+                ForEach(categories, id: \.self) { Text($0).tag($0) }
+            }
+            if let rule = row.correction {
+                Toggle("다음에도 이렇게 제안", isOn: $remember)
+                Text(rule.scope + " · 확정할 때 사용처, 분류와 통계 설정을 기억해요.").font(.caption)
+            }
+            if !proposed && selectedCategory && !row.key.isEmpty { Toggle("다음부터 이 사용처에 적용", isOn: $remember) }
         }
-        if let rule = row.correction {
-            Toggle("다음에도 이렇게 제안", isOn: $remember)
-            Text(rule.scope + " · 확정할 때 사용처, 분류와 통계 설정을 기억해요.").font(.caption)
-        }
-        if !proposed && selectedCategory && !row.key.isEmpty { Toggle("다음부터 이 사용처에 적용", isOn: $remember) }
     }
     @ViewBuilder private var refundLink: some View {
         Button {

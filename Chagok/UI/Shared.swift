@@ -87,9 +87,9 @@ struct AddBar: ViewModifier {
                 NavigationLink {
                     CaptureView()
                 } label: {
-                    Label("캡처", systemImage: "photo.on.rectangle").font(.subheadline.weight(.medium)).frame(
+                    Label("가져오기", systemImage: "photo.on.rectangle").font(.subheadline.weight(.medium)).frame(
                         minHeight: 44)
-                }.accessibilityIdentifier("captureImport").accessibilityLabel("캡처 가져오기")
+                }.accessibilityIdentifier("captureImport").accessibilityLabel("캡처와 명세서 가져오기")
                     .buttonStyle(.borderless).disabled(!state.loaded)
                 Spacer()
                 Button {
@@ -112,7 +112,8 @@ struct EntryLine: View {
     let row: Entry
     var info: String {
         [
-            row.kind.rawValue, row.category, row.method, row.excluded ? "통계 제외" : "", row.fixed ? "고정비" : "",
+            row.kind.rawValue, row.displayCategory, row.method, row.excluded ? "통계 제외" : "",
+            row.fixed ? "고정비" : "",
             Seoul.text(row.date, "HH:mm") + (row.estimated ? "경" : ""),
         ]
         .filter { !$0.isEmpty }.joined(separator: " · ")
@@ -138,7 +139,7 @@ struct EntryLine: View {
         } else {
             HStack {
                 Button {
-                    state.editor = row
+                    state.editor = state.book.item(row.id) ?? row
                 } label: {
                     let layout =
                         size.isAccessibilitySize
@@ -164,7 +165,7 @@ struct EntryLine: View {
                     Seoul.stamp(row.date) + ", " + row.display + ", " + info + ", " + row.value.won
                 )
                 .buttonStyle(.plain)
-                if row.category == "미분류" && row.kind != .refund {
+                if row.category == "미분류" && row.kind != .refund && state.book.item(row.id)?.parts == nil {
                     Menu {
                         ForEach(categories, id: \.self) { category in
                             Button(category) {
@@ -181,7 +182,7 @@ struct EntryLine: View {
             }
             .swipeActions(allowsFullSwipe: false) {
                 Button("삭제", role: .destructive) {
-                    var copy = row
+                    var copy = state.book.item(row.id) ?? row
                     copy.deleted = true
                     state.quick(copy, "삭제했어요")
                 }

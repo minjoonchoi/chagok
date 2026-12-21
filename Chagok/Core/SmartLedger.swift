@@ -25,7 +25,7 @@ struct RuleChange: Sendable {
 extension Entry {
     var isDelivery: Bool { ["배달의민족", "배민", "쿠팡이츠", "요기요", "배달"].contains(where: key.contains) }
     var correction: Correction? {
-        guard let p = proposal, let raw = p.initialMerchant, !raw.isEmpty, !key.isEmpty,
+        guard parts == nil, let p = proposal, let raw = p.initialMerchant, !raw.isEmpty, !key.isEmpty,
             !deleted, !linked, move == nil, p.initialKind == kind, kind == .expense || kind == .income,
             value > 0,
             source != "Google 시트", !source.isEmpty, !raw.contains("•"),
@@ -139,9 +139,11 @@ struct BudgetPlan: Equatable {
     var spendable: Int64 { balance - reserved }
     var daily: Int64 { max(0, spendable) / Int64(days) }
 
-    init?(_ book: Ledger, month: Date, now: Date) {
+    init?(_ book: Ledger, month: Date, now: Date, includeWithoutLimit: Bool = false) {
         let start = Seoul.month(now)
-        guard Seoul.month(month) == start, let limit = book.prefs.budgets[Seoul.text(start, "yyyy-MM")] else {
+        guard Seoul.month(month) == start,
+            let limit = book.prefs.budgets[Seoul.text(start, "yyyy-MM")] ?? (includeWithoutLimit ? 0 : nil)
+        else {
             return nil
         }
         let c = Seoul.calendar
@@ -154,13 +156,14 @@ struct BudgetPlan: Equatable {
         let refunds = Set(
             book.rows.compactMap { $0.confirmed && $0.kind == .refund && $0.date <= now ? $0.original : nil })
         let charged = Set(current.filter { $0.kind == .expense }.map { $0.key + "|" + String($0.value) })
+        let fixedCharged = Set(current.filter { $0.kind == .expense && $0.fixed }.map(\.key))
         let fixed = past.filter {
             $0.kind == .expense && !$0.excluded && !$0.key.isEmpty && $0.fixed && !refunds.contains($0.id)
         }
         pending = Dictionary(grouping: fixed, by: \.key).compactMap { key, group -> Estimate? in
             guard group.count == 2, let a = group.first(where: { $0.date >= last }),
                 let b = group.first(where: { $0.date < last }), a.value == b.value, a.method == b.method,
-                !charged.contains(key + "|" + String(a.value))
+                !fixedCharged.contains(key), !charged.contains(key + "|" + String(a.value))
             else { return nil }
             return Estimate(name: a.merchant, amount: a.value)
         }.sorted { $0.name < $1.name }

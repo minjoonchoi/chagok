@@ -6,10 +6,13 @@ struct HistoryView: View {
     @Environment(\.chagokTheme) private var theme
     @State private var searching = false
     @State private var interpreting = false
+    @State private var change: EditRequest?
+    @State private var editError: String?
     @State private var queryError = false
     @State private var calendarMode = false
     var body: some View {
         @Bindable var model = state
+        let command = EditRequest.isCommand(state.filter.query)
         let displayed = state.book.list(state.month, state.filter, now: state.clock)
         let pending = state.book.questions.count
         ScrollViewReader { proxy in
@@ -54,11 +57,13 @@ struct HistoryView: View {
                                 applyWords()
                             } label: {
                                 Label(
-                                    interpreting ? "조건 확인 중…" : "문장으로 검색", systemImage: "text.magnifyingglass"
+                                    interpreting ? "조건 확인 중…" : (command ? "변경 미리보기" : "문장으로 검색"),
+                                    systemImage: "text.magnifyingglass"
                                 )
                                 .frame(minHeight: 44)
                             }.disabled(interpreting).accessibilityIdentifier("interpretSearch")
                         }
+                        if let editError { Text(editError).font(.footnote) }
                         if queryError {
                             Text("조건을 읽지 못했어요. ‘지난달 주말 식비’처럼 입력해 보세요.").font(.footnote)
                         }
@@ -66,21 +71,26 @@ struct HistoryView: View {
                             Text(state.filter.labels.joined(separator: " · ")).font(.footnote)
                                 .accessibilityIdentifier("activeConditions")
                         }
-                        HStack {
-                            let sum = Totals(displayed, include: state.filter.excluded == true)
-                            VStack(alignment: .leading) {
-                                Text("검색 결과 \(displayed.count)건").bold()
-                                Text("순지출 \(sum.spend.won) · 수입 \(sum.income.won)").font(.caption)
-                                if state.filter.excluded == true { Text("통계 제외 거래만 합산").font(.caption) }
+                        if !command {
+                            HStack {
+                                let sum = Totals(displayed, include: state.filter.excluded == true)
+                                VStack(alignment: .leading) {
+                                    Text("검색 결과 \(displayed.count)건").bold()
+                                    Text("순지출 \(sum.spend.won) · 수입 \(sum.income.won)").font(.caption)
+                                    if state.filter.excluded == true { Text("통계 제외 거래만 합산").font(.caption) }
+                                }
+                                Spacer()
+                                Button("필터 초기화") {
+                                    state.filter = Filter()
+                                    searching = false
+                                }.buttonStyle(.borderless)
                             }
-                            Spacer()
-                            Button("필터 초기화") {
-                                state.filter = Filter()
-                                searching = false
-                            }.buttonStyle(.borderless)
                         }
                     }
-                    if calendarMode {
+                    if command {
+                        Text("입력한 문장만 적용해요. 기간을 생략하면 선택한 달을 확인해요.").font(.footnote).foregroundStyle(
+                            .secondary)
+                    } else if calendarMode {
                         CalendarHistory(selection: $model.calendarDay, displayed: displayed) {
                             proxy.scrollTo("calendarDetails")
                         }
@@ -174,8 +184,18 @@ struct HistoryView: View {
         }
         .searchable(
             text: $model.filter.query, isPresented: $searching,
-            placement: .navigationBarDrawer(displayMode: .automatic), prompt: "사용처, 메모 또는 지난달 주말 식비"
+            placement: .navigationBarDrawer(displayMode: .automatic), prompt: "사용처 검색 또는 ‘티머니를 변동비로 변경’"
         )
+        .onChange(of: state.filter.query) {
+            editError = nil
+            queryError = false
+        }
+        .sheet(item: $change) { request in
+            ChangePreview(request: request) {
+                state.filter = Filter()
+                searching = false
+            }
+        }
         .modifier(AddBar())
     }
     private func applyWords() {
@@ -184,6 +204,24 @@ struct HistoryView: View {
         let now = state.clock
         let text = before.query
         guard !interpreting else { return }
+        if EditRequest.isCommand(text) {
+            editError = nil
+            do {
+                change = try EditRequest(text, book: state.book, selected: month, now: now)
+            } catch RequestError.unclear where text.contains("분류") && KoreanInput.safe(text) {
+                interpreting = true
+                Task {
+                    defer { interpreting = false }
+                    let hint = await DeviceAssistant.interpret(text)
+                    guard state.filter == before, state.month == month else { return }
+                    do {
+                        change = try EditRequest(
+                            text, book: state.book, selected: month, now: now, hint: hint)
+                    } catch { editError = error.localizedDescription }
+                }
+            } catch { editError = error.localizedDescription }
+            return
+        }
         guard let local = KoreanInput.search(text, month: month, now: now) else {
             queryError = true
             return
