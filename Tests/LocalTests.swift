@@ -269,3 +269,16 @@ private func named(_ name: String, _ amount: Int64 = 12500, _ date: Date = noon)
     let old = try JSONDecoder().decode(Entry.self, from: before)
     #expect(old.parts == nil && old.wasCorrected == nil)
 }
+
+@Test func plainLanguageTotalsCommandsKeepTheSamePreview() throws {
+    var book = Ledger()
+    try book.put(sample())
+    let old = try EditRequest("봄식당 통계에서 제외해줘", book: book, selected: noon, now: noon)
+    let omit = try EditRequest("봄식당 합계에서 빼줘", book: book, selected: noon, now: noon)
+    #expect(omit.action == old.action && omit.targets == old.targets)
+    #expect(omit.after.spend == 0)
+    _ = try book.performEdit(omit)
+    let restore = try EditRequest("봄식당 합계에 넣어줘", book: book, selected: noon, now: noon)
+    #expect(restore.action == .exclude(false))
+    #expect(restore.after.spend == old.before.spend)
+}

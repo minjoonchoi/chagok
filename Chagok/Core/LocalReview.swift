@@ -18,7 +18,7 @@ struct PatternSuggestion: Equatable, Sendable {
     let count: Int
     var label: String {
         var values = [rule.category]
-        if rule.excluded { values.append("통계 제외") }
+        if rule.excluded { values.append("합계에서 뺌") }
         if rule.original != rule.merchant { values.insert(rule.merchant, at: 0) }
         return "지난 \(count)건처럼 " + values.joined(separator: " · ")
     }

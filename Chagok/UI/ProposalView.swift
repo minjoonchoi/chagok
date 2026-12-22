@@ -8,7 +8,7 @@ struct NoticeComparison: View {
     @ViewBuilder var body: some View {
         if let notice = row.proposal?.notice, !notice.text.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                let title = row.source == "거래 문자" ? "문자 원문" : "알림 원문"
+                let title = row.source == "거래 문자" ? "받은 문자" : "받은 알림"
                 Label(
                     title + " · " + row.source + " · " + Seoul.stamp(row.received),
                     systemImage: row.source == "거래 문자" ? "message" : "bell"
@@ -19,7 +19,7 @@ struct NoticeComparison: View {
                     if !notice.subtitle.isEmpty { Text(verbatim: notice.subtitle) }
                     if !notice.body.isEmpty { Text(verbatim: notice.body) }
                 } else {
-                    Text("알림 내용 가림")
+                    Text("알림 내용을 가렸어요")
                 }
             }
             .font(.subheadline).multilineTextAlignment(.leading)
@@ -86,11 +86,11 @@ struct InboxView: View {
                                 }
                             }.padding(.vertical, 6).listRowBackground(theme.wash)
                             if !photos.isEmpty {
-                                Button("사진과 대조하기", systemImage: "photo.on.rectangle") { original = true }
+                                Button("사진과 비교하기", systemImage: "photo.on.rectangle") { original = true }
                             }
                             ForEach(failures, id: \.self) { Text($0).font(.footnote) }
                         } footer: {
-                            Text("확정한 거래만 이 기기의 장부에 반영돼요. 나머지는 거래 제안에 남아요.")
+                            Text("확정한 거래만 내역에 저장해요. 나머지는 거래 제안에 남아요.")
                         }
                         if !check.isEmpty {
                             Section("확인이 필요한 거래") {
@@ -101,7 +101,7 @@ struct InboxView: View {
                                             TransferComparison(first: row, second: other).id(other.id)
                                         } else {
                                             if row.waiting && !state.book.matches(row).isEmpty {
-                                                DisclosureGroup("이체 후보 직접 비교") {
+                                                DisclosureGroup("내 계좌 사이에 오간 돈인지 확인") {
                                                     ForEach(state.book.matches(row)) { other in
                                                         TransferComparison(first: row, second: other)
                                                     }
@@ -163,7 +163,7 @@ struct InboxView: View {
                                     copy.proposal = nil
                                     return copy
                                 })
-                            Text("선택 순지출 \(preview.spend.won) · 수입 \(preview.income.won)").font(.footnote)
+                            Text("선택한 거래에서 쓴 돈 \(preview.spend.won) · 들어온 돈 \(preview.income.won)").font(.footnote)
                                 .monospacedDigit()
                             Button {
                                 commit(chosen)
@@ -182,7 +182,7 @@ struct InboxView: View {
                             Button("새로 온 제안도 보기") { scope = state.book.reviewScope(nil) }
                         }
                         if !photos.isEmpty {
-                            Button("사진과 대조하기", systemImage: "photo.on.rectangle") { original = true }
+                            Button("사진과 비교하기", systemImage: "photo.on.rectangle") { original = true }
                         }
                         ForEach(failures, id: \.self) { Text($0).font(.footnote) }
                         let remaining = items.filter { !postponed.contains($0.id) }
@@ -231,7 +231,7 @@ struct InboxView: View {
                             Text(items.isEmpty ? "차곡이와 함께 정리 끝!" : "미룬 제안 \(items.count)건이 남았어요").font(
                                 .headline)
                             if !items.isEmpty {
-                                Button("다시 검토하기") { postponed.removeAll() }.buttonStyle(.borderedProminent)
+                                Button("다시 확인하기") { postponed.removeAll() }.buttonStyle(.borderedProminent)
                             }
                             Button("돌아가기") { dismiss() }.buttonStyle(.bordered)
                         }
@@ -344,7 +344,7 @@ private struct ProposalLine: View {
                                 VStack(alignment: .leading) { amount }
                             }
                             Text(row.proposalContext).font(.caption).foregroundStyle(.secondary)
-                            if row.excluded { Text("통계 제외").font(.caption) }
+                            if row.excluded { Text("합계에서 뺌").font(.caption) }
                         }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(
                             Rectangle())
                     }.buttonStyle(.plain).accessibilityHint("제안 수정").accessibilityIdentifier("editProposal")
@@ -368,10 +368,10 @@ private struct ProposalLine: View {
             }
         }.swipeActions(allowsFullSwipe: false) {
             if !row.linked {
-                Button("제안 제외", role: .destructive) {
+                Button("제안 지우기", role: .destructive) {
                     var copy = row
                     copy.deleted = true
-                    state.quick(copy, "제안에서 제외했어요")
+                    state.quick(copy, "제안을 지웠어요")
                 }
             }
         }
@@ -399,8 +399,8 @@ private struct SwipeProposal: View {
     private var canExclude: Bool {
         !row.linked && state.book.uniquePartner(row) == nil && (row.review != .duplicate || prior != nil)
     }
-    private var left: String { duplicate ? "중복 제외" : "제안 제외" }
-    private var right: String { duplicate ? "별도 확정" : "확정" }
+    private var left: String { duplicate ? "중복 지우기" : "제안 지우기" }
+    private var right: String { duplicate ? "따로 확정" : "확정" }
     private var mint: Color { ChagokTheme.mint.ink }
     private var rose: Color { ChagokTheme.peach.ink }
     private var offset: CGFloat {
@@ -416,7 +416,7 @@ private struct SwipeProposal: View {
     private var hint: String {
         if dx == 0 {
             if row.review == .amount && row.proposal?.amountChoices != nil { return "금액을 선택하거나 직접 수정할 수 있어요" }
-            if showsPresets && row.needsKindChoice { return "유형을 선택한 뒤 오른쪽으로 밀어 확정하세요" }
+            if showsPresets && row.needsKindChoice { return "거래 종류를 고른 뒤 오른쪽으로 밀어 확정하세요" }
             if !canConfirm { return "먼저 내용을 확인해 주세요" }
             return canExclude ? "카드를 왼쪽이나 오른쪽으로 밀어 보세요" : "오른쪽으로 밀어 이체를 확정하세요"
         }
@@ -464,7 +464,7 @@ private struct SwipeProposal: View {
                         } label: {
                             Label(left, systemImage: "arrow.left").frame(maxWidth: .infinity, minHeight: 32)
                         }.tint(rose).buttonStyle(.bordered).accessibilityIdentifier("swipeExclude")
-                            .accessibilityHint("현재 제안만 제외해요")
+                            .accessibilityHint("이 제안만 지워요")
                     }
                     if canConfirm {
                         Button {
@@ -476,7 +476,7 @@ private struct SwipeProposal: View {
                             }.frame(maxWidth: .infinity, minHeight: 32)
                         }.tint(Color(red: 0.06, green: 0.43, blue: 0.35)).foregroundStyle(.white)
                             .buttonStyle(.borderedProminent).accessibilityIdentifier("swipeConfirm")
-                            .accessibilityHint(duplicate ? "기존 내역을 유지하고 별도 거래로 기록해요" : "한 건을 기록해요")
+                            .accessibilityHint(duplicate ? "기존 내역은 그대로 두고 다른 거래로 기록해요" : "한 건을 기록해요")
                     }
                 }.buttonBorderShape(.capsule).font(.headline)
             }
@@ -496,14 +496,14 @@ private struct SwipeProposal: View {
                 .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("proposalAmount")
             let metadata = [
                 showsPresets ? "" : row.kind.rawValue, row.kind == .expense ? row.displayCategory : "",
-                row.method, row.excluded ? "통계 제외" : "",
+                row.method, row.excluded ? "합계에서 뺌" : "",
             ].filter { !$0.isEmpty }
             if !metadata.isEmpty { Text(metadata.joined(separator: " · ")).font(.subheadline) }
             Divider()
             if duplicate, let prior {
                 detail("이 제안", row)
                 detail(prior.confirmed ? "기록됨" : "기존 제안", prior)
-                Text(prior.confirmed ? "중복 제외 시 기존 기록은 그대로 남아요." : "중복 제외 시 기존 제안은 검토함에 남아요.").font(.footnote)
+                Text(prior.confirmed ? "이 제안을 지워도 기존 기록은 남아요." : "이 제안을 지워도 먼저 온 제안은 남아요.").font(.footnote)
                     .foregroundStyle(.secondary)
             } else {
                 Text(row.proposalContext).font(.subheadline).foregroundStyle(.secondary)
@@ -553,7 +553,7 @@ private struct SwipeProposal: View {
                     Label("내가 정한 규칙 적용", systemImage: "person.crop.circle").font(.caption)
                 }
                 if row.proposal?.assisted == true {
-                    Label("기기에서 AI로 보완한 제안", systemImage: "sparkles")
+                    Label("이 iPhone의 AI가 도와줬어요", systemImage: "sparkles")
                         .font(.caption).foregroundStyle(theme.ink)
                 }
                 if row.review == .amount, let options = row.proposal?.amountChoices {
@@ -639,17 +639,17 @@ private struct SwipeProposal: View {
                 return "같은 상대와 금액을 지난번에는 ‘" + previous.rawValue + "’로 기록했어요"
             }
             if let kind = row.proposal?.suggestedKind {
-                return "AI 추천 · " + kind.rawValue + "  맞는 유형을 골라 주세요"
+                return "AI 추천 · " + kind.rawValue + "  맞는 종류를 골라 주세요"
             }
             switch row.review {
             case .incoming: return "어떤 입금인가요?"
             case .transfer: return "어떤 송금인가요?"
-            default: return "거래 유형을 골라 주세요"
+            default: return "거래 종류를 골라 주세요"
             }
         }
         switch row.kind {
-        case .transfer: return "내 계좌 이체 · 수입과 지출에서 제외"
-        case .settlement: return "정산 · 수입과 지출에서 제외"
+        case .transfer: return "내 계좌 이체 · 합계에 넣지 않아요"
+        case .settlement: return "함께 쓴 돈을 나눠 낸 거래예요. 합계에 넣지 않아요"
         default: return nil
         }
     }
@@ -681,7 +681,7 @@ private struct SwipeProposal: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(kind == .transfer ? "내 계좌 이체" : kind.rawValue)
                     .accessibilityAddTraits(selected ? .isSelected : [])
-                    .accessibilityHint("제안만 변경해요. 검토를 마친 뒤 확정 버튼을 누르세요.")
+                    .accessibilityHint("확정하기 전까지는 제안만 바뀌어요.")
                     .accessibilityIdentifier("preset-" + kind.rawValue)
                 }
             }
@@ -694,11 +694,11 @@ private struct SwipeProposal: View {
                 } label: {
                     if let base = state.book.item(row.original) {
                         Text(
-                            "원거래 · " + base.display + " · " + Seoul.text(base.date, "M월 d일") + " · "
+                            "처음 결제 · " + base.display + " · " + Seoul.text(base.date, "M월 d일") + " · "
                                 + base.value.won)
                         Image(systemName: "chevron.down")
                     } else {
-                        Label("원거래 찾기", systemImage: "magnifyingglass")
+                        Label("처음 결제한 내역 찾기", systemImage: "magnifyingglass")
                     }
                 }.font(.subheadline).controlSize(.large).buttonStyle(.borderless)
                     .accessibilityIdentifier("presetOriginal")
@@ -734,7 +734,7 @@ private struct SwipeProposal: View {
                     try $0.pickKind(kind, for: snapshot, original: original)
                 }
                 await state.refresh()
-                state.toast = Feedback(message: "제안 유형 · " + kind.rawValue, undo: change)
+                state.toast = Feedback(message: "제안한 종류 · " + kind.rawValue, undo: change)
             } catch {
                 await state.refresh()
                 message = error.localizedDescription
@@ -753,7 +753,7 @@ private struct SwipeProposal: View {
             TransferComparison(first: row, second: partner).id(partner.id)
         } else if !canConfirm && !duplicate {
             if row.waiting && !state.book.matches(row).isEmpty {
-                DisclosureGroup("이체 후보 직접 비교") {
+                DisclosureGroup("내 계좌 사이에 오간 돈인지 확인") {
                     ForEach(state.book.matches(row)) { other in TransferComparison(first: row, second: other)
                     }
                 }
@@ -774,7 +774,7 @@ private struct SwipeProposal: View {
                 Text(notes.joined(separator: " · ")).font(.footnote)
             }
             HStack(spacing: 24) {
-                Button(duplicate && !canConfirm ? "별도 거래로 수정" : "수정", systemImage: "pencil") {
+                Button(duplicate && !canConfirm ? "다른 거래로 수정" : "수정", systemImage: "pencil") {
                     state.editor = row
                 }
                 .frame(minHeight: 44).accessibilityIdentifier("editProposal")
@@ -812,7 +812,7 @@ private struct SwipeProposal: View {
         let reference = prior
         let label =
             d == .exclude
-            ? (duplicate ? "중복 제안을 제외했어요" : "제안에서 제외했어요") : (duplicate ? "별도 거래로 기록했어요" : "1건을 기록했어요")
+            ? (duplicate ? "겹친 제안을 지웠어요" : "제안을 지웠어요") : (duplicate ? "다른 거래로 기록했어요" : "1건을 기록했어요")
         Task {
             defer {
                 busy = false

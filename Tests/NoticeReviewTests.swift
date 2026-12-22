@@ -202,7 +202,7 @@ private func stage(_ text: String, source: String = "토스") throws -> (Ledger,
     _ = try ledger.receive(Notice(title: "가상식당", body: "120,000원 승인"), now: noon)
     let values = SpendingHighlight.candidates(ledger, month: noon, filter: Filter(), now: noon)
     #expect(values == [SpendingHighlight(category: "식비", delta: 2000, period: "지난달 같은 기간")])
-    #expect(values.first?.sentence == "식비 순지출이 지난달 같은 기간보다 2,000원 늘었어요.")
+    #expect(values.first?.sentence == "식비에 쓴 돈이 지난달 같은 기간보다 2,000원 늘었어요.")
     #expect(SpendingHighlight.candidates(ledger, month: noon, filter: Filter(fixed: true), now: noon).isEmpty)
     #expect(
         SpendingHighlight.candidates(ledger, month: noon, filter: Filter(includeExcluded: true), now: noon)

@@ -64,14 +64,14 @@ struct Candidate: Identifiable, Sendable {
         if Set(matchingIDs) != approvedMatches { return "중복 의심" }
         if let first = warnings.first { return first }
         if !valid { return "입력 확인" }
-        if row.kind == .refund { return "원거래 확인" }
+        if row.kind == .refund { return "처음 결제한 내역 확인" }
         if row.waiting { return "이체 확인" }
         return row.estimated ? "시각 미표기" : ""
     }
 }
 
 enum CaptureError: String, LocalizedError {
-    case review = "확인이 필요한 거래가 있어요. 다시 확인해 주세요."
+    case review = "거래 제안을 열어 빠진 내용이 있는지 확인해 주세요."
     case changed = "겹치는 거래가 있어요. 해당 제안에서 같은 거래인지 확인해 주세요."
     case unreadable = "이미지를 읽지 못했어요. 거래가 선명한 캡처를 선택해 주세요."
     case language = "이 기기에서는 한국어 문자 인식을 사용할 수 없어요."

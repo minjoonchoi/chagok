@@ -131,7 +131,7 @@ struct EntryEditor: View {
                     Section {
                         Text(entry.proposalContext).font(.footnote)
                         NoticeComparison(row: entry)
-                        if entry.review == .duplicate { Text("수정하면 별도 거래로 검토해요.").font(.footnote) }
+                        if entry.review == .duplicate { Text("수정하면 다른 거래로 확인해요.").font(.footnote) }
                         if let notes = entry.proposal?.warnings, !notes.isEmpty {
                             Text(notes.joined(separator: " · ")).font(.footnote.bold())
                         }
@@ -159,7 +159,7 @@ struct EntryEditor: View {
                         DisclosureGroup("한 줄로 입력") {
                             TextField("어제 점심 김밥 5천 원 현금", text: $line)
                                 .accessibilityIdentifier("sentence")
-                            Button(reading ? "읽는 중…" : "입력란에 채우기") { fill() }
+                            Button(reading ? "읽는 중…" : "입력한 내용으로 채우기") { fill() }
                                 .disabled(reading || line.isEmpty).accessibilityIdentifier("fillEntry")
                             if !inputMessage.isEmpty { Text(inputMessage).font(.footnote) }
                         }
@@ -169,17 +169,17 @@ struct EntryEditor: View {
                 Section {
                     if row.parts != nil {
                         Button("품목별 분류 수정") { splitting = true }
-                        if !balanced { Text("품목 합계를 결제 금액에 맞추거나 품목 분류를 해제해 주세요.").font(.footnote) }
+                        if !balanced { Text("품목 합계를 결제 금액에 맞추거나 ‘한 건으로 합치기’를 눌러 주세요.").font(.footnote) }
                     }
                     DisclosureGroup("더 입력하기", isExpanded: $expanded) {
                         if row.parts == nil && row.kind == .expense && !row.linked {
-                            Button("영수증으로 품목 나누기", systemImage: "receipt") { splitting = true }.disabled(
+                            Button("영수증으로 상품별로 나누기", systemImage: "receipt") { splitting = true }.disabled(
                                 !valid)
                         }
-                        DatePicker("거래 일시", selection: $row.date, in: ...Date())
+                        DatePicker("거래 날짜와 시간", selection: $row.date, in: ...Date())
                             .onChange(of: row.date) { row.estimated = false }
                         TextField(
-                            "결제수단 별칭",
+                            "결제 수단 이름",
                             text: Binding(
                                 get: { row.method },
                                 set: {
@@ -189,14 +189,16 @@ struct EntryEditor: View {
                         TextField("메모 · 이 기기에만 저장", text: $row.memo, axis: .vertical)
                         if row.kind != .refund {
                             Toggle("고정비", isOn: $row.fixed)
-                            Toggle("통계에서 제외", isOn: $row.excluded)
+                            Text("월세나 구독료처럼 정기적으로 내는 돈이에요.").font(.footnote).foregroundStyle(.secondary)
+                            Toggle("합계에서 빼기", isOn: $row.excluded)
+                            Text("내역에는 남고 쓴 돈과 들어온 돈을 계산할 때만 빠져요.").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                 } footer: {
                     if existing {
                         Text(
                             row.source + " · " + Seoul.text(row.date, "yyyy. M. d. HH:mm")
-                                + (row.estimated ? " (시각 추정)" : ""))
+                                + (row.estimated ? " (시간은 추정했어요)" : ""))
                     }
                 }
                 if existing && row.kind == .expense && entry.confirmed {
@@ -209,7 +211,7 @@ struct EntryEditor: View {
                     }
                 }
                 if existing {
-                    Section { Button(proposed ? "제안 제외" : "거래 삭제", role: .destructive) { deleting = true } }
+                    Section { Button(proposed ? "제안 지우기" : "거래 삭제", role: .destructive) { deleting = true } }
                 }
             }
             .scrollDismissesKeyboard(.interactively)
@@ -234,12 +236,12 @@ struct EntryEditor: View {
                 }
             }
             .interactiveDismissDisabled(dirty || saving)
-            .confirmationDialog("변경사항을 버릴까요?", isPresented: $discard, titleVisibility: .visible) {
+            .confirmationDialog("수정한 내용을 버릴까요?", isPresented: $discard, titleVisibility: .visible) {
                 Button("버리기", role: .destructive) { dismiss() }
                 Button("계속 작성", role: .cancel) {}
             }
             .confirmationDialog(
-                proposed ? "제안을 제외할까요?" : "이 거래를 삭제할까요?", isPresented: $deleting, titleVisibility: .visible
+                proposed ? "이 제안을 지울까요?" : "이 거래를 삭제할까요?", isPresented: $deleting, titleVisibility: .visible
             ) {
                 Button("삭제", role: .destructive) { persist(delete: true) }
             }
@@ -315,9 +317,13 @@ struct EntryEditor: View {
         }
     }
     @ViewBuilder private var fields: some View {
-        Picker("유형", selection: $row.kind) {
+        Picker("거래 종류", selection: $row.kind) {
             ForEach([Kind.expense, .income, .transfer, .settlement], id: \.self) { Text($0.rawValue).tag($0) }
         }.pickerStyle(.segmented)
+        if row.kind == .transfer || row.kind == .settlement {
+            Text(row.kind == .transfer ? "내 계좌끼리 옮긴 돈은 합계에 넣지 않아요." : "함께 쓴 돈을 나눠 낸 거래는 합계에 넣지 않아요.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
         if !existing && !suggestions.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
@@ -334,7 +340,7 @@ struct EntryEditor: View {
             }
         }
         TextField(
-            "사용처 또는 상대방",
+            "가게 이름 또는 상대방",
             text: Binding(
                 get: { row.merchant },
                 set: { name in
@@ -355,8 +361,8 @@ struct EntryEditor: View {
                 ForEach(categories, id: \.self) { Text($0).tag($0) }
             }
             if let rule = row.correction {
-                Toggle("다음에도 이렇게 제안", isOn: $remember)
-                Text(rule.scope + " · 확정할 때 사용처, 분류와 통계 설정을 기억해요.").font(.caption)
+                Toggle("다음에도 이렇게 제안하기", isOn: $remember)
+                Text(rule.scope + " · 확정하면 사용처와 분류를 기억하고 다음에도 합계에 같은 방식으로 반영해요.").font(.caption)
             }
             if !proposed && selectedCategory && !row.key.isEmpty { Toggle("다음부터 이 사용처에 적용", isOn: $remember) }
         }
@@ -368,10 +374,10 @@ struct EntryEditor: View {
             if let base = state.book.item(row.original) {
                 VStack(alignment: .leading) {
                     Text(base.display + " · " + Seoul.text(base.date, "M월 d일"))
-                    Text("남은 한도 " + state.book.available(base.id, ignoring: row.id).won).font(.caption)
+                    Text("더 환불할 수 있는 금액 " + state.book.available(base.id, ignoring: row.id).won).font(.caption)
                 }
             } else {
-                Text("원거래 찾기")
+                Text("처음 결제한 내역 찾기")
             }
         }
     }
@@ -390,7 +396,7 @@ struct EntryEditor: View {
             do {
                 try await state.save(
                     target, remember: !delete && remember,
-                    message: delete ? "제외했어요" : proposed ? "제안을 수정했어요" : "저장했어요")
+                    message: delete ? "제안을 지웠어요" : proposed ? "제안을 수정했어요" : "저장했어요")
                 state.editor = nil
             } catch {
                 self.error = error.localizedDescription
@@ -439,13 +445,13 @@ struct OriginalPicker: View {
                     VStack(alignment: .leading) {
                         Text(base.display + " · " + base.value.won)
                         if row.key != base.key && (base.related(to: row) || suggestedName == base.merchant) {
-                            Text("비슷한 이름 · 원거래인지 확인해 주세요").font(.caption)
+                            Text("비슷한 이름 · 환불받은 결제가 맞는지 확인해 주세요").font(.caption)
                         }
                         Text(Seoul.text(base.date, "yyyy. M. d. HH:mm")).font(.caption)
                     }
                 }
             }.searchable(text: $query, prompt: "사용처 또는 금액")
-                .navigationTitle("원거래 선택")
+                .navigationTitle("처음 결제한 내역 선택")
                 .task(id: row.id) {
                     let eligible = matches
                     guard !eligible.contains(where: { $0.related(to: row) }) else { return }

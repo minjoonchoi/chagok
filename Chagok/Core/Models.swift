@@ -102,9 +102,9 @@ enum LedgerError: String, Error, LocalizedError {
     case conflictingRules = "같은 사용처에 다른 규칙을 선택했어요. 한 건씩 확인해 주세요."
     case amount = "1원부터 999,999,999,999원까지 입력해 주세요."
     case linked = "연결된 환불을 먼저 수정해 주세요."
-    case refund = "원거래의 날짜와 남은 환불 가능 금액을 확인해 주세요."
+    case refund = "처음 결제한 날짜와 아직 환불받을 수 있는 금액을 확인해 주세요."
     case changed = "거래가 변경됐어요. 다시 열어 확인해 주세요."
-    case storage = "기기 저장소를 열지 못했어요. 잠금 해제 후 다시 시도해 주세요."
+    case storage = "저장한 내역을 열지 못했어요. iPhone 잠금을 풀고 다시 시도해 주세요."
     var errorDescription: String? { rawValue }
 }
 

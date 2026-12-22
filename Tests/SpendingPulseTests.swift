@@ -22,7 +22,7 @@ private let base = [entry("2026-09-12", 80000), entry("2026-10-01", 100000), ent
     try b.put(base[0])
     let second = b.pulse(noon, now: noon)
     #expect(second.average == 90000 && second.delta == -77500 && second.mood == .steady)
-    #expect(second.balance.contains("수입 기록"))
+    #expect(second.balance.contains("들어온 돈"))
 }
 @Test func equalPeriodAndFuture() {
     let rows =

@@ -31,7 +31,7 @@ struct CaptureView: View {
                         Picker("금융 앱", selection: $profile) {
                             ForEach(CaptureProfile.allCases) { Text($0.rawValue).tag($0) }
                         }.disabled(progress > 0)
-                        LabeledContent("연도가 없을 때", value: Seoul.text(state.month, "yyyy년 M월 기준"))
+                        LabeledContent("사진에 연도가 없을 때", value: Seoul.text(state.month, "yyyy년 M월 기준"))
                         PhotosPicker(
                             selection: $photos, maxSelectionCount: 10, selectionBehavior: .ordered,
                             matching: .images
@@ -40,17 +40,17 @@ struct CaptureView: View {
                                 if !typeSize.isAccessibilitySize {
                                     SceneFriend(scene: .capture).frame(width: 60, height: 56)
                                 }
-                                Text("거래 내역 캡처 선택")
+                                Text("거래 내역 사진 선택")
                             }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .contentShape(Rectangle())
                         }.accessibilityIdentifier("choosePhotos").disabled(progress > 0)
                         Button("카드 명세서 선택", systemImage: "doc.text") { filePicker = true }.disabled(
                             progress > 0)
                     } header: {
-                        Text("캡처 10장 또는 CSV · TSV · PDF 1개")
+                        Text("사진은 최대 10장, 명세서는 파일 1개")
                     } footer: {
                         Text(
-                            "날짜와 금액이 보이는 내역을 선택하세요. 이 기기에서 대조하고 확정한 건만 등록해요. PDF는 잠금 없이 10쪽까지, 표는 이용일·가맹점명·이용금액 열이 필요해요."
+                            "날짜와 금액이 보이는 내역을 골라 주세요. 확인하고 확정한 거래만 기록해요. PDF는 잠금이 없는 10쪽까지, CSV와 TSV는 이용일·가맹점명·이용금액 열이 필요해요."
                         )
                     }
                     if progress > 0 {
@@ -58,7 +58,7 @@ struct CaptureView: View {
                             photos.isEmpty ? "명세서 읽는 중" : "사진 \(progress) / \(photos.count) 읽는 중",
                             value: Double(progress - 1),
                             total: Double(max(1, photos.count)))
-                        Button("분석 중단") {
+                        Button("그만 읽기") {
                             scanTask?.cancel()
                             clear()
                         }
@@ -153,7 +153,7 @@ struct CaptureView: View {
                     }
                     let uncertain = parsed.filter { !$0.warnings.isEmpty }.count
                     if uncertain > 0 {
-                        failures.append("사진 \(i+1) · \(parsed.count)건을 찾았어요. \(uncertain)개 행은 사진과 대조해 주세요.")
+                        failures.append("사진 \(i+1) · \(parsed.count)건을 찾았어요. \(uncertain)줄은 사진과 비교해 주세요.")
                     }
                     rows += parsed
                 } catch {
@@ -246,7 +246,7 @@ struct OriginalCaptures: View {
                                                 .position(
                                                     x: rect.size.width / 2, y: rect.size.height * CGFloat(y)
                                                 )
-                                                .accessibilityLabel("현재 거래의 금액 위치")
+                                                .accessibilityLabel("사진에서 이 금액이 있는 곳")
                                         }
                                     }
                                 }

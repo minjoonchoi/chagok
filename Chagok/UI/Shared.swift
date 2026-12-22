@@ -89,7 +89,7 @@ struct AddBar: ViewModifier {
                 } label: {
                     Label("가져오기", systemImage: "photo.on.rectangle").font(.subheadline.weight(.medium)).frame(
                         minHeight: 44)
-                }.accessibilityIdentifier("captureImport").accessibilityLabel("캡처와 명세서 가져오기")
+                }.accessibilityIdentifier("captureImport").accessibilityLabel("사진이나 명세서에서 가져오기")
                     .buttonStyle(.borderless).disabled(!state.loaded)
                 Spacer()
                 Button {
@@ -112,7 +112,7 @@ struct EntryLine: View {
     let row: Entry
     var info: String {
         [
-            row.kind.rawValue, row.displayCategory, row.method, row.excluded ? "통계 제외" : "",
+            row.kind.rawValue, row.displayCategory, row.method, row.excluded ? "합계에서 뺌" : "",
             row.fixed ? "고정비" : "",
             Seoul.text(row.date, "HH:mm") + (row.estimated ? "경" : ""),
         ]
@@ -132,7 +132,7 @@ struct EntryLine: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(state.accountLabel(row) + " → " + state.accountLabel(other)).font(.headline)
                     Text("내 계좌 이체 · " + row.value.won).monospacedDigit()
-                    Text(Seoul.text(row.date, "HH:mm") + " · 통계 제외").font(.caption).foregroundStyle(
+                    Text(Seoul.text(row.date, "HH:mm") + " · 합계에서 뺌").font(.caption).foregroundStyle(
                         .secondary)
                 }.frame(minHeight: 44)
             }
@@ -207,7 +207,7 @@ struct DayGroups: View {
                 layout {
                     Text(Seoul.text(date, "M월 d일 EEEE"))
                     if !typeSize.isAccessibilitySize { Spacer() }
-                    Text("순지출 " + Totals(day, include: include).spend.won).monospacedDigit()
+                    Text("쓴 돈 " + Totals(day, include: include).spend.won).monospacedDigit()
                 }.font(.caption.weight(.medium))
             }
         }
@@ -258,12 +258,12 @@ struct LedgerSummary: View {
                     colors: [theme.wash, theme.wash.opacity(0.56)], startPoint: .topLeading,
                     endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 24, style: .continuous)
             )
-            .alert("순지출 계산 기준", isPresented: $help) {
+            .alert("쓴 돈은 어떻게 계산하나요?", isPresented: $help) {
                 Button("닫기", role: .cancel) {}
             } message: {
                 Text(
                     Seoul.text(state.month, "yyyy년 M월")
-                        + "의 지출에서 이 달에 돌려받은 금액을 뺐어요. 이체, 정산, 확인 중인 거래와 통계 제외 거래는 빠져요. " + pulse.explanation)
+                        + "에 쓴 돈에서 그달에 환불받은 돈을 뺐어요. 내 계좌 이체, 정산, 아직 확정하지 않은 거래와 합계에서 뺀 거래는 세지 않아요. " + pulse.explanation)
             }
     }
     private var headline: some View {
@@ -282,7 +282,7 @@ struct LedgerSummary: View {
                     .animation(reduced ? nil : .smooth(duration: 0.28), value: totals.spend)
                     .accessibilityIdentifier("total")
             }
-        }.buttonStyle(.plain).accessibilityHint("순지출 계산 기준 보기")
+        }.buttonStyle(.plain).accessibilityHint("쓴 돈 계산 방법 보기")
     }
     @ViewBuilder var figures: some View {
         if totals.income > 0 {

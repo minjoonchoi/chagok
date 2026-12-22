@@ -111,7 +111,7 @@ struct ShortcutReceipt: Codable, Equatable, Sendable {
         case .ignored: return "내용을 받았지만 거래를 찾지 못했어요"
         case .recorded: return "거래 제안이 도착했어요"
         case .review: return "확인이 필요한 제안이 도착했어요"
-        case .duplicate: return "중복 의심 제안을 저장했어요"
+        case .duplicate: return "같은 거래일 수 있어요"
         case .repeated: return "이미 받은 알림이에요"
         case .needsTitle: return "사용처를 찾지 못했어요"
         case .amount: return "거래 금액을 확인해 주세요"
@@ -130,11 +130,11 @@ struct ShortcutReceipt: Codable, Equatable, Sendable {
             return "금액과 거래 문구가 있는지 확인하세요. 거절·광고·인증 안내는 기록하지 않아요."
         case .needsTitle:
             return source != .sms && !titlePresent
-                ? "동작을 펼쳐 제목에 ‘알림 → 제목’을 연결하세요. 이번 거래는 거래 제안에서 보완할 수 있어요." : "거래 제안에서 사용처만 채워 주세요."
+                ? "동작을 펼쳐 제목에 ‘알림 → 제목’을 연결하세요. 이번에는 거래 제안에서 사용처를 직접 채워 주세요." : "거래 제안에서 사용처만 채워 주세요."
         case .amount: return "거래 제안에서 실제 원화 금액을 선택하거나 입력하세요."
-        case .recorded: return "거래 제안에서 검토하고 확정하면 장부에 반영돼요."
-        case .review: return "확인 전까지 합계에서 제외돼요."
-        case .duplicate: return "거래 제안에서 두 건을 비교해 주세요. 확인 전에는 합산하지 않아요."
+        case .recorded: return "거래 제안을 확인하고 확정하면 내역에 저장돼요."
+        case .review: return "확정하기 전까지 합계에 넣지 않아요."
+        case .duplicate: return "거래 제안에서 두 건을 비교해 주세요. 확정하기 전까지 합계에 넣지 않아요."
         case .repeated: return "같은 승인 정보가 있어 새 제안을 추가하지 않았어요."
         }
     }
@@ -245,6 +245,6 @@ struct SetupProgress {
     var title: String {
         if let latest { return latest.title }
         if hasAttempt { return "첫 알림을 기다리고 있어요" }
-        return "자동 기록 시작하기"
+        return "알림 연결 시작하기"
     }
 }

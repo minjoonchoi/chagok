@@ -140,14 +140,14 @@ extension Filter {
         var values = [String]()
         if weekendOnly { values.append("주말") }
         if deliveryOnly { values.append("배달") }
-        if omitMealAllowance { values.append("식대 표시 제외") }
+        if omitMealAllowance { values.append("식대 숨기기") }
         if let fixed { values.append(fixed ? "고정비" : "변동비") }
         if let minimum { values.append(minimum.won + " 이상") }
         if let maximum { values.append(maximum.won + " 이하") }
         if let kind { values.append(kind.rawValue) }
         if let category { values.append(category) }
         if spendingOnly { values.append("지출·환불") }
-        if let excluded { values.append(excluded ? "통계 제외만" : "통계 포함만") }
+        if let excluded { values.append(excluded ? "합계에서 뺀 거래만" : "합계에 넣은 거래만") }
         return values
     }
 }

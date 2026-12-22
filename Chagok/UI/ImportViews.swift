@@ -13,27 +13,27 @@ struct StatementComparison: View {
             List {
                 Section {
                     Text(
-                        "읽은 내역 \(review.pending.count+review.matched.count)건 · 장부와 일치 \(review.matched.count)건"
+                        "읽은 내역 \(review.pending.count+review.matched.count)건 · 이미 기록함 \(review.matched.count)건"
                     ).bold()
                     if review.skipped > 0 { Text("읽지 못한 행 또는 페이지 \(review.skipped)개가 있어요. 원본과 비교해 주세요.") }
                     Text("읽어 낸 건만 비교했어요. 빠진 내역이 있는지 확인해 주세요.").font(.footnote)
                 }
                 if !review.pending.isEmpty {
-                    Section("검토할 거래 \(review.pending.count)건") {
+                    Section("확인할 거래 \(review.pending.count)건") {
                         ForEach(review.pending) { item in candidate(item) }
                     }
                 }
                 if !review.matched.isEmpty {
                     DisclosureGroup("이미 기록한 거래 \(review.matched.count)건") {
-                        Toggle("일치한 거래도 제안에 포함", isOn: $include)
+                        Toggle("이미 기록한 거래도 제안에 넣기", isOn: $include)
                         ForEach(review.matched) { item in candidate(item) }
                     }
                 }
-            }.navigationTitle("장부와 비교").navigationBarTitleDisplayMode(.inline)
+            }.navigationTitle("기존 내역과 비교").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } } }
                 .safeAreaInset(edge: .bottom) {
                     if !selected.isEmpty {
-                        Button("\(selected.count)건 제안으로 검토") { add(selected) }.buttonStyle(.borderedProminent)
+                        Button("\(selected.count)건을 거래 제안에 넣기") { add(selected) }.buttonStyle(.borderedProminent)
                             .controlSize(.large).padding(8)
                     }
                 }
@@ -117,10 +117,10 @@ struct ReceiptEditor: View {
                                 name: "", category: "미분류", amount: min(.limit, max(0, amount - total))))
                     }.disabled(rows.count >= 100)
                 } footer: {
-                    Text("할인 후 금액으로 맞춰 주세요. 부분 환불은 마지막 품목부터 차감해요. 사진은 저장하지 않아요.")
+                    Text("할인 후 금액으로 맞춰 주세요. 일부만 환불하면 마지막 품목부터 금액을 빼요. 사진은 저장하지 않아요.")
                 }
                 if existing != nil {
-                    Button("품목 분류 해제", role: .destructive) {
+                    Button("한 건으로 합치기", role: .destructive) {
                         apply(nil)
                         dismiss()
                     }
@@ -148,8 +148,8 @@ struct ReceiptEditor: View {
                     }
                 }
         }.interactiveDismissDisabled(rows != (existing ?? []))
-            .confirmationDialog("품목 변경을 취소할까요?", isPresented: $discard, titleVisibility: .visible) {
-                Button("변경 취소", role: .destructive) { dismiss() }
+            .confirmationDialog("상품별로 수정한 내용을 버릴까요?", isPresented: $discard, titleVisibility: .visible) {
+                Button("수정한 내용 버리기", role: .destructive) { dismiss() }
             }
             .onAppear {
                 if !started {
@@ -185,7 +185,7 @@ struct ReceiptEditor: View {
                         rows = items
                         extracted = items
                     }
-                } catch { problem = "품목을 찾지 못했어요. 다시 찍거나 직접 추가해 주세요." }
+                } catch { problem = "영수증에서 상품을 찾지 못했어요. 다시 찍거나 직접 추가해 주세요." }
             }
     }
 }

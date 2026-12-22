@@ -2,7 +2,7 @@ import Foundation
 
 enum RequestError: String, LocalizedError {
     case unclear = "사용처와 바꿀 내용을 알려 주세요. 예를 들어 ‘이번 달 티머니를 변동비로 변경’처럼요."
-    case empty = "조건에 맞는 변경 대상이 없어요. 기간과 사용처를 확인해 주세요."
+    case empty = "조건에 맞는 거래가 없어요. 기간과 사용처를 확인해 주세요."
     case limit = "한 번에 300건까지 바꿀 수 있어요. 기간이나 조건을 좁혀 주세요."
     var errorDescription: String? { rawValue }
 }
@@ -13,7 +13,7 @@ enum EditAction: Sendable, Equatable {
     case subscription
     var label: String {
         switch self {
-        case .exclude(let value): return value ? "통계 제외" : "통계 포함"
+        case .exclude(let value): return value ? "합계에서 빼기" : "합계에 넣기"
         case .fixed(let value): return value ? "고정비" : "변동비"
         case .subscription: return "구독 · 고정비"
         case .category(let value): return value
@@ -45,7 +45,7 @@ struct EditRequest: Identifiable, Sendable {
     static func isCommand(_ raw: String) -> Bool {
         let s = Parser.normalize(raw)
         return [
-            "변경", "바꿔", "수정", "분류해", "지정해", "제외해", "포함해", "제외시켜", "처리해", "통계제외", "통계에서제외", "통계포함", "통계에포함",
+            "변경", "바꿔", "수정", "분류해", "지정해", "제외해", "포함해", "제외시켜", "처리해", "통계제외", "통계에서제외", "통계포함", "통계에포함", "합계에서빼", "합계에넣어",
         ].contains(where: s.contains)
     }
 
@@ -55,6 +55,8 @@ struct EditRequest: Identifiable, Sendable {
             !["삭제", "말고", "말아", "빼고", "취소", "않", "안해", "제외하고"].contains(where: Parser.normalize(raw).contains)
         else { throw RequestError.unclear }
         var s = Parser.normalize(raw)
+            .replacingOccurrences(of: "합계에서빼", with: "통계에서제외")
+            .replacingOccurrences(of: "합계에넣어", with: "통계에포함")
         var changes = [EditAction]()
         if s.contains("제외") { changes.append(.exclude(true)) }
         if s.contains("포함") { changes.append(.exclude(false)) }

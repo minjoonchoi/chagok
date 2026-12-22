@@ -65,7 +65,7 @@ import XCTest
         app.swipeDown()
         let search=app.searchFields.firstMatch
         search.tap()
-        search.typeText("봄식당 통계에서 제외해줘")
+        search.typeText("봄식당 합계에서 빼줘")
         app.buttons["interpretSearch"].tap()
         let apply=app.buttons["applyEdit"]
         XCTAssertTrue(apply.waitForExistence(timeout:5))
@@ -102,7 +102,7 @@ import XCTest
         XCTAssertTrue(conditions.waitForExistence(timeout: 4))
         XCTAssertTrue(conditions.label.contains("주말") && conditions.label.contains("20,001원"))
         capture("29-weekend-filter")
-        app.buttons["필터 초기화"].tap()
+        app.buttons["조건 지우기"].tap()
         XCTAssertFalse(conditions.exists)
     }
 
@@ -175,7 +175,7 @@ import XCTest
         app.buttons["실행 취소"].tap()
         XCTAssertTrue(app.staticTexts["내 계좌 간 이체인가요?"].waitForExistence(timeout: 5))
         app.buttons["toggleReviewMode"].tap()
-        app.buttons["별도 거래"].tap()
+        app.buttons["다른 거래"].tap()
         XCTAssertTrue(app.staticTexts["어떤 입금인가요?"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["어떤 송금인가요?"].exists)
     }
@@ -320,7 +320,7 @@ import XCTest
         XCTAssertTrue(app.staticTexts["남은 제안 2건"].waitForExistence(timeout: 5))
         app.buttons["나중에"].tap()
         app.buttons["swipeConfirm"].tap()
-        XCTAssertTrue(app.buttons["다시 검토하기"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["다시 확인하기"].waitForExistence(timeout: 5))
     }
     func testPulseAndQuiz() {
         let app = launch(["-fixtures"])
@@ -387,7 +387,7 @@ import XCTest
     func testShortcutActivityAndCaptureRecovery() {
         let app = launch(["-fixtures", "-proposals", "-haru.setup.source", "거래 문자"])
         app.buttons["설정"].tap()
-        app.descendants(matching: .any)["자동 기록"].firstMatch.tap()
+        app.descendants(matching: .any)["알림으로 거래 제안 받기"].firstMatch.tap()
         let stats = app.descendants(matching: .any)["shortcutDayStats"].firstMatch
         for _ in 0..<3 where !stats.isHittable { app.swipeUp() }
         XCTAssertTrue(stats.label.contains("제안 1건 저장"))

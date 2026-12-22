@@ -36,13 +36,13 @@ struct SetupView: View {
                     if !progress.hasAttempt && !typeSize.isAccessibilitySize {
                         SceneFriend(scene: .shortcut).frame(width: 56, height: 52)
                     }
-                    Picker("기록할 곳", selection: $selection) {
+                    Picker("알림을 받을 앱이나 문자", selection: $selection) {
                         ForEach(ShortcutSource.allCases) { Text($0.rawValue).tag($0.rawValue) }
                     }.accessibilityIdentifier("financeSource")
                 }
             } footer: {
                 Text(
-                    "알림은 제안으로 모으고 확정한 건만 등록해요. 토스와 카드사 중 한 곳부터 연결하세요. 여러 앱을 연결할 때는 출처에 각 앱 이름을 넣어 주세요. 겹치는 기록은 ‘거래 제안’에서 비교할 수 있어요."
+                    "알림을 받으면 거래를 제안해요. 확정해야 내역에 남아요. 토스와 카드사 중 한 곳부터 연결하세요. 여러 앱을 연결할 때는 출처에 각 앱 이름을 넣어 주세요. 겹치는 기록은 ‘거래 제안’에서 비교할 수 있어요."
                 )
             }
             if progress.hasAttempt && !adjusting {
@@ -96,25 +96,25 @@ struct SetupView: View {
             if let receipt = progress.match {
                 ShortcutActivityView(receipt: receipt, source: selection, now: state.clock)
             } else if let receipt = progress.unidentified {
-                ShortcutActivityView(receipt: receipt, source: "출처 미확인 전체", now: state.clock)
+                ShortcutActivityView(receipt: receipt, source: "보낸 앱을 모르는 알림", now: state.clock)
             }
             Section {
-                DisclosureGroup("자동화와 잠금 중 실행 확인") {
+                DisclosureGroup("화면이 잠겼을 때도 되는지 확인") {
                     automationChecks
                 }.accessibilityIdentifier("automationChecks")
                 NavigationLink {
                     CaptureView()
                 } label: {
-                    Label("빠진 거래를 캡처로 보완하기", systemImage: "photo.on.rectangle")
+                    Label("빠진 거래를 사진에서 가져오기", systemImage: "photo.on.rectangle")
                 }.accessibilityIdentifier("recoverByCapture")
-                Button("가상 결제로 분석해 보기") {
+                Button("예시 결제로 확인하기") {
                     demo = Parser.parse(
                         Notice(title: "봄식당", body: "카드 승인 12,500원 누적 842,000원"), prefs: state.book.prefs,
                         now: Date())
                 }.accessibilityIdentifier("demoSetup")
                 if let demo { Text("예시 · " + demo.display + " · " + demo.value.won + " · " + demo.category) }
             } footer: {
-                Text("차곡을 열어 둘 필요는 없어요. 놓친 알림은 소급해서 가져올 수 없어요. 예시는 저장하지 않아요.")
+                Text("차곡을 열어 둘 필요는 없어요. 놓친 알림은 나중에 불러올 수 없어요. 예시는 저장하지 않아요.")
             }
             Section {
                 LabeledContent("알림과 캡처", value: DeviceAssistant.available ? "기본 규칙 + AI" : "기본 규칙")
@@ -142,10 +142,10 @@ struct SetupView: View {
             } header: {
                 Text("이 기기에서 분석")
             } footer: {
-                Text("제안에서 실제 알림과 비교할 수 있어요. 민감한 번호와 잔액은 가리고, 확정하거나 제외하면 문구를 지워요. AI를 쓸 수 없을 때도 기본 규칙으로 제안을 만들어요.")
+                Text("제안에서 실제 알림과 비교할 수 있어요. 민감한 번호와 잔액은 가리고, 확정하거나 제안을 지우면 문구를 지워요. AI를 쓸 수 없을 때도 기본 규칙으로 제안을 만들어요.")
             }
         }
-        .navigationTitle("자동 기록 설정").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("알림으로 거래 제안 받기").navigationBarTitleDisplayMode(.inline)
         .onChange(of: selection) {
             adjusting = false
             warning = nil
@@ -162,7 +162,7 @@ struct SetupView: View {
                 : "1. ‘알림을 받을 때’에서 \(source.isNamed ? selection : "금융 앱 한 곳")만 선택하세요. 문구 필터는 비워 두세요.")
         Text("2. 동작 검색에 복사한 ‘금융 알림 기록’을 붙여넣고 추가하세요.")
         Text("3. 본문 칸에서 ‘단축어 입력’을 지우고 변수 선택 → \(source.mapping)을 고르세요.")
-        DisclosureGroup("입력칸별 연결값") {
+        DisclosureGroup("각 칸에 넣을 내용") {
             ForEach(source.fields, id: \.name) { field in
                 LabeledContent(field.name, value: field.value)
             }
@@ -176,7 +176,7 @@ struct SetupView: View {
     }
 
     @ViewBuilder private var automationChecks: some View {
-        Text("트리거를 펼쳐 자동화를 켜고 ‘실행 전 확인’이 보이면 끄세요. 실행 알림은 선택 사항이에요.")
+        Text("자동화가 시작되는 조건을 열어 자동화를 켜고 ‘실행 전 확인’이 보이면 끄세요. 실행 알림은 선택 사항이에요.")
         Text("잠금 중에도 실행하려면 단축어 편집 → ⓘ → 개인정보 보호에서 ‘잠겨 있을 때 실행 허용’을 확인하세요.")
         Text("첫 알림은 잠금 해제 상태에서 확인하고 다음은 화면을 잠근 채 받아 보세요. 권한 요청이 나오면 대상 앱과 동작을 확인하세요.")
         Text("잠금 중에는 내용이 전달되지 않을 수 있어요. 미리보기 보안은 그대로 두세요. 강제 종료했다면 차곡을 다시 열고, 재시동했다면 먼저 잠금을 풀어 주세요.")
@@ -205,7 +205,7 @@ struct SetupView: View {
             if progress.latest == nil {
                 shortcutControls
             }
-            DisclosureGroup("설명이 없거나 자동 기록이 안 돼요", isExpanded: $showManual) {
+            DisclosureGroup("설명 칸이 없거나 제안이 안 와요", isExpanded: $showManual) {
                 if progress.latest != nil { shortcutControls }
                 steps
                 Button("동작 이름 복사") {
@@ -278,22 +278,22 @@ private struct ShortcutActivityView: View {
         let events = receipt.recent(at: now)
         Section {
             LabeledContent("마지막 실행", value: Seoul.stamp(receipt.time, now: now))
-            stamp("내용 수신", receipt.lastInput)
-            stamp("제안 저장", receipt.lastRecorded)
-            stamp("중복 감지", receipt.lastDuplicate)
+            stamp("내용을 받은 시간", receipt.lastInput)
+            stamp("제안을 저장한 시간", receipt.lastRecorded)
+            stamp("겹치는 거래를 찾은 시간", receipt.lastDuplicate)
             if receipt.activity != nil {
                 DisclosureGroup("최근 24시간 · 제안 \(events.filter(\.stored).count)건 저장") {
-                    LabeledContent("마지막 본문", value: receipt.bodyPresent ? "전달됨" : "비어 있음")
+                    LabeledContent("최근 알림 본문", value: receipt.bodyPresent ? "전달됨" : "비어 있음")
                     if source != ShortcutSource.sms.rawValue {
-                        LabeledContent("마지막 제목", value: receipt.titlePresent ? "전달됨" : "비어 있음")
+                        LabeledContent("최근 알림 제목", value: receipt.titlePresent ? "전달됨" : "비어 있음")
                     }
                     LabeledContent("실행", value: "\(events.count)건")
-                    LabeledContent("중복 의심 제안", value: "\(events.filter { $0.outcome == .duplicate }.count)건")
+                    LabeledContent("겹쳐 보이는 거래", value: "\(events.filter { $0.outcome == .duplicate }.count)건")
                     LabeledContent(
                         "같은 알림 다시 수신", value: "\(events.filter { $0.outcome == .repeated }.count)건")
                     LabeledContent("내용 없음", value: "\(events.filter { $0.outcome == .empty }.count)건")
-                    LabeledContent("거래 미인식·제외", value: "\(events.filter { $0.outcome == .ignored }.count)건")
-                    Text("중복 의심도 저장 건수에 포함돼요. 같은 승인 정보의 재수신, 광고와 인증 등은 새 제안으로 세지 않아요.").font(.footnote)
+                    LabeledContent("거래를 찾지 못했거나 건너뜀", value: "\(events.filter { $0.outcome == .ignored }.count)건")
+                    Text("겹쳐 보이는 거래도 제안에 들어가요. 같은 승인 알림을 다시 받거나 광고와 인증 문자를 받으면 새 제안을 만들지 않아요.").font(.footnote)
                 }.accessibilityIdentifier("shortcutDayStats")
             }
         } header: {

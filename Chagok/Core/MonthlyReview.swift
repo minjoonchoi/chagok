@@ -55,10 +55,10 @@ struct MonthlyReview: Sendable, Equatable {
         } else if prior.isEmpty {
             facts.append("지금까지 \(costs.count)건을 정리했어요. 비교할 기록을 모으고 있어요.")
         } else {
-            let reference = current ? "지난달 같은 기간" : "전달"
+            let reference = current ? "지난달 같은 기간" : "이전 달"
             facts.append(
                 delta == 0
-                    ? "\(reference)과 순지출이 같아요."
+                    ? "\(reference)과 같은 금액을 썼어요."
                     : "\(reference)보다 " + abs(delta).won + (delta > 0 ? " 더 썼어요." : " 덜 썼어요."))
             let diff = costs.count - prior.count
             if diff != 0 {
@@ -68,7 +68,7 @@ struct MonthlyReview: Sendable, Equatable {
             let weekendChange = weekend - oldWeekend
             if weekendChange != 0 {
                 facts.append(
-                    "주말 순지출이 \(reference)보다 " + abs(weekendChange).won
+                    "주말에 쓴 돈이 \(reference)보다 " + abs(weekendChange).won
                         + (weekendChange > 0 ? " 늘었어요." : " 줄었어요."))
             }
             if !filter.active {
@@ -80,7 +80,7 @@ struct MonthlyReview: Sendable, Equatable {
         lines = facts
         scene =
             costs.isEmpty || prior.isEmpty
-            ? "기록을 모으는 중" : delta == 0 ? "비슷한 지출" : delta > 0 ? "순지출 증가" : "순지출 감소"
+            ? "기록을 모으는 중" : delta == 0 ? "비슷한 지출" : delta > 0 ? "더 썼어요" : "덜 썼어요"
         if let row = costs.first(where: { $0.fixed || $0.category == "구독" }),
             let old = prior.first(where: {
                 $0.brand == row.brand && $0.method == row.method && $0.value != row.value

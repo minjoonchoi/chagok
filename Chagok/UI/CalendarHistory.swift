@@ -46,7 +46,7 @@ struct CalendarHistory: View {
                     ).font(.subheadline).frame(minHeight: 44)
                 }.buttonStyle(.borderless)
             }
-            Text("순지출 · +수입  /  10만 원부터 반올림해요")
+            Text("+는 들어온 돈, −는 쓴 돈보다 환불이 많은 날이에요. 10만 원부터 반올림해요.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(.vertical, 6)
@@ -62,7 +62,7 @@ struct CalendarHistory: View {
                 } else {
                     amounts(day.totals).accessibilityIdentifier("calendarDayTotals")
                     if day.totals.refunds > 0 {
-                        Text("환불 " + day.totals.refunds.won + " 차감")
+                        Text("환불받은 " + day.totals.refunds.won + "을 뺐어요")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
@@ -81,8 +81,8 @@ struct CalendarHistory: View {
     }
 
     @ViewBuilder private func figures(_ totals: Totals) -> some View {
-        Text("순지출 " + totals.spend.won).foregroundStyle(theme.ink)
-        Text("수입 " + totals.income.won).foregroundStyle(ChagokTheme.mint.ink)
+        Text("쓴 돈 " + totals.spend.won).foregroundStyle(theme.ink)
+        Text("들어온 돈 " + totals.income.won).foregroundStyle(ChagokTheme.mint.ink)
     }
 }
 
@@ -96,7 +96,7 @@ private struct CalendarDayButton: View {
         let date = (day.isToday ? "오늘, " : "") + Seoul.text(day.id, "M월 d일 EEEE")
         if day.isFuture { return date + ", 미래 날짜" }
         if day.rows.isEmpty { return date + ", 거래 없음" }
-        return date + ", \(day.rows.count)건, 순지출 " + day.totals.spend.won + ", 수입 "
+        return date + ", \(day.rows.count)건, 쓴 돈 " + day.totals.spend.won + ", 들어온 돈 "
             + day.totals.income.won + ", 환불 " + day.totals.refunds.won
     }
 

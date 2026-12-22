@@ -15,11 +15,11 @@ struct BundleChoice: View {
             Text("같은 결제인가요?").font(.title3.bold())
             if abs(drag) > 35 {
                 Label(
-                    drag < 0 ? "따로 검토" : (bundle.namesMatch || suggested ? "한 건 확정" : "사용처 확인 필요"),
+                    drag < 0 ? "따로 확인" : (bundle.namesMatch || suggested ? "한 건만 확정" : "사용처 확인"),
                     systemImage: drag < 0 ? "arrow.left" : "arrow.right"
                 ).font(.headline)
             } else {
-                Text(bundle.namesMatch || suggested ? "한 건으로 확정하면 첫 번째 내역만 남아요." : "사용처가 달라요. 따로 검토해 주세요.")
+                Text(bundle.namesMatch || suggested ? "한 건으로 확정하면 첫 번째 내역만 남아요." : "사용처가 달라요. 따로 확인해 주세요.")
                     .font(
                         .footnote)
             }
@@ -44,7 +44,7 @@ struct BundleChoice: View {
                     if x > 0 { confirm() } else { separate() }
                 })
             if let error { Text(error).font(.footnote) }
-            if suggested { Label("AI가 같은 사용처로 추정했어요", systemImage: "sparkles").font(.footnote) }
+            if suggested { Label("AI가 같은 곳으로 판단했어요. 이름을 확인해 주세요.", systemImage: "sparkles").font(.footnote) }
             ViewThatFits(in: .horizontal) {
                 HStack { actions }.fixedSize(horizontal: true, vertical: false)
                 VStack { actions }
@@ -63,8 +63,8 @@ struct BundleChoice: View {
         }
     }
     @ViewBuilder private var actions: some View {
-        Button("← 따로 검토", action: separate).buttonStyle(.bordered).opacity(drag > 40 ? 0.5 : 1)
-        Button("한 건 확정 →", action: confirm).disabled(!bundle.namesMatch && !suggested).buttonStyle(
+        Button("← 따로 확인", action: separate).buttonStyle(.bordered).opacity(drag > 40 ? 0.5 : 1)
+        Button("한 건만 확정 →", action: confirm).disabled(!bundle.namesMatch && !suggested).buttonStyle(
             .borderedProminent
         ).opacity(drag < -40 ? 0.5 : 1)
             .accessibilityIdentifier("confirmBundle")
@@ -100,8 +100,8 @@ struct ChangePreview: View {
                 Section("바뀌는 거래의 합계") {
                     Text(request.labels.joined(separator: " · "))
                     Text(request.action.label).font(.headline)
-                    LabeledContent("순지출", value: request.before.spend.won + " → " + request.after.spend.won)
-                    LabeledContent("수입", value: request.before.income.won + " → " + request.after.income.won)
+                    LabeledContent("쓴 돈", value: request.before.spend.won + " → " + request.after.spend.won)
+                    LabeledContent("들어온 돈", value: request.before.income.won + " → " + request.after.income.won)
                     if request.skipped > 0 { Text("시각이 없거나 품목을 나눈 \(request.skipped)건은 건너뛰었어요.") }
                     if let error { Text(error) }
                 }
@@ -115,13 +115,13 @@ struct ChangePreview: View {
                                 [
                                     Seoul.text(row.date, row.estimated ? "yy.M.d" : "yy.M.d HH:mm"),
                                     row.kind.rawValue, row.displayCategory, row.fixed ? "고정비" : "변동비",
-                                    row.excluded ? "통계 제외" : "통계 포함",
+                                    row.excluded ? "합계에서 뺌" : "합계에 들어간 거래",
                                 ].joined(separator: " · ")
                             ).font(.caption)
                         }
                     }
                 }
-            }.monospacedDigit().navigationTitle("변경 미리보기").navigationBarTitleDisplayMode(.inline)
+            }.monospacedDigit().navigationTitle("바뀔 내용 확인").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } } }
                 .safeAreaInset(edge: .bottom) {
                     Button("\(request.targets.count)건 변경하기") {

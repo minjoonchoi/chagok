@@ -32,7 +32,7 @@ struct RecurringChoice: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(
                             row.fixed
-                                ? "고정비로 선택됨" : (row.review == .transfer ? "정기결제 지출 · 고정비로" : "정기결제라면 고정비로")
+                                ? "고정비로 선택됨" : (row.review == .transfer ? "정기결제를 고정비로 표시" : "매달 내는 돈이면 고정비로 표시")
                         ).font(.subheadline.bold())
                         if let months {
                             Text("\(months)개월 연속 같은 금액").font(.caption).foregroundStyle(.secondary)
@@ -55,7 +55,7 @@ struct RecurringView: View {
     var body: some View {
         List {
             ForEach(state.variableBills) { bill in
-                Section("매달 금액이 달라요 · 변동비 유지 중") {
+                Section("매달 금액이 달라 고정비로 표시하지 않았어요") {
                     DisclosureGroup(bill.rows[0].display + " · " + String(bill.rows.count) + "개월 연속") {
                         ForEach(bill.rows) { row in
                             Button {
@@ -64,7 +64,7 @@ struct RecurringView: View {
                                 LabeledContent(Seoul.text(row.date, "M월 d일"), value: row.value.won)
                             }
                         }
-                        Text("항목을 누르면 고정비 여부를 바꿀 수 있어요. 예상 고정비에는 포함하지 않아요.").font(.footnote)
+                        Text("항목을 누르면 고정비로 표시하거나 해제할 수 있어요. 앞으로 낼 고정비에는 포함하지 않아요.").font(.footnote)
                     }
                     Button("이 제안 닫기") {
                         state.transferAction("제안을 닫았어요") { try $0.dismissBill(bill) }
@@ -75,7 +75,7 @@ struct RecurringView: View {
                 ContentUnavailableView("정기결제 제안을 모두 확인했어요", systemImage: "checkmark.circle")
                     .accessibilityIdentifier("recurringDone")
             } else if !state.recurring.suggestions.isEmpty {
-                Text("같은 곳에 같은 금액을 두 달 이상 연속으로 냈어요. 자동이체나 정기결제라면 고정비로 분류해 보세요.")
+                Text("같은 곳에 같은 금액을 두 달 이상 연속으로 냈어요. 자동이체나 매달 내는 돈이면 고정비로 표시 분류해 보세요.")
                     .font(.subheadline).foregroundStyle(.secondary)
                 ForEach(state.recurring.suggestions) { series in
                     Section {
@@ -92,7 +92,7 @@ struct RecurringView: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(Seoul.text(row.date, "yyyy년 M월 d일"))
                                     Text(
-                                        [row.display, row.category, row.fixed ? "이미 고정비" : "변경 대상"]
+                                        [row.display, row.category, row.fixed ? "이미 고정비" : "바꿀 거래"]
                                             .joined(separator: " · ")
                                     ).font(.footnote).foregroundStyle(.secondary)
                                 }
@@ -112,7 +112,7 @@ struct RecurringView: View {
                                 .controlSize(.large).accessibilityIdentifier("acceptRecurring")
                         }
                     } footer: {
-                        Text("기존 지출의 분류만 바뀌어요. 새 결제나 자동이체가 생성되지 않아요.")
+                        Text("기존 내역에 고정비 표시만 더해요. 실제로 결제되거나 자동이체가 신청되지 않아요.")
                     }
                 }
             }

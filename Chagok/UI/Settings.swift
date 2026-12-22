@@ -18,7 +18,7 @@ struct SettingsView: View {
             NavigationLink {
                 SetupView()
             } label: {
-                Label("자동 기록", systemImage: "bolt")
+                Label("알림으로 거래 제안 받기", systemImage: "bolt")
             }
             NavigationLink {
                 AccountsView()
@@ -28,17 +28,17 @@ struct SettingsView: View {
             NavigationLink {
                 GoogleView()
             } label: {
-                Label("가져오기 · 내보내기", systemImage: "arrow.up.arrow.down")
+                Label("Google 시트 가져오기 · 내보내기", systemImage: "arrow.up.arrow.down")
             }
             NavigationLink {
                 BudgetView()
             } label: {
-                Label("월 예산", systemImage: "calendar")
+                Label("한 달 예산", systemImage: "calendar")
             }
             NavigationLink {
                 RulesView()
             } label: {
-                Label("분류 규칙", systemImage: "tag")
+                Label("사용처별 분류 설정", systemImage: "tag")
             }
         }.navigationTitle("설정")
     }
@@ -60,10 +60,10 @@ struct GoogleView: View {
         let archive = SheetArchive(state.book)
         Form {
             Section {
-                Label("기기에 저장하는 장부", systemImage: "iphone")
+                Label("내 기록은 어디에 저장되나요?", systemImage: "iphone")
                 Text("기록과 분석은 이 iPhone에서 처리해요. 직접 가져오거나 내보낼 때만 Google 시트에 연결해요.").font(.subheadline)
             }
-            Picker("작업", selection: $importing) {
+            Picker("무엇을 할까요?", selection: $importing) {
                 Text("내보내기").tag(false)
                 Text("가져오기").tag(true)
             }.pickerStyle(.segmented).onChange(of: importing) { reset() }
@@ -85,15 +85,15 @@ struct GoogleView: View {
                     } header: {
                         Text("차곡에서 내보낸 시트")
                     } footer: {
-                        Text("내보낼 때 사용한 계정으로 ‘거래’ 탭을 읽어요. 같은 ID는 건너뛰고 기존 거래와 삭제 기록은 유지해요.")
+                        Text("내보낼 때 사용한 계정으로 ‘거래’ 탭을 읽어요. 이미 가져온 거래는 건너뛰어요. 기존 내역은 바꾸지 않고 삭제한 거래는 되살리지 않아요.")
                     }
                 } else {
                     Section("새 Google 시트에 저장") {
                         summary(archive.rows)
-                        Text("거래 일시, 유형, 금액, 사용처, 분류, 결제수단 별칭, 고정비·통계 제외 여부, 거래·작성자·원거래 ID와 버전을 내보내요.").font(
+                        Text("거래 날짜와 시간, 종류, 금액, 사용처, 분류, 카드나 계좌 이름을 내보내요. 고정비 표시, 합계 포함 여부, 거래와 작성자를 구분하는 ID, 처음 결제한 거래의 ID와 수정 버전도 포함해요.").font(
                             .footnote)
                         Text(
-                            "영수증은 결제 한 건으로 내보내요. 품목별 분류, 미확정 제안, 메모, 계좌 등록 정보, 설정은 이 기기에만 남아요. 내보낸 문서는 이후 장부를 수정해도 바뀌지 않아요."
+                            "영수증은 결제 한 건으로 내보내요. 품목별 분류, 아직 확정하지 않은 제안, 메모, 계좌 등록 정보, 설정은 이 기기에만 남아요. 내보낸 문서는 이후 장부를 수정해도 바뀌지 않아요."
                         ).font(
                             .footnote)
                         if archive.rows.count > SheetArchive.limit {
@@ -105,8 +105,8 @@ struct GoogleView: View {
                     Section("가져올 내역") {
                         summary(preview.additions)
                         LabeledContent("바로 기록", value: "\(preview.confirmedCount)건")
-                        LabeledContent("중복 등 확인 필요", value: "\(preview.reviewCount)건")
-                        LabeledContent("기존 ID 또는 삭제 표시", value: "\(preview.skipped)건")
+                        LabeledContent("확인할 거래", value: "\(preview.reviewCount)건")
+                        LabeledContent("이미 있거나 삭제된 거래", value: "\(preview.skipped)건")
                         if !preview.additions.isEmpty {
                             NavigationLink("거래별로 살펴보기") {
                                 List(preview.additions) { row in
@@ -116,7 +116,7 @@ struct GoogleView: View {
                                             Seoul.text(row.date, "yyyy.M.d HH:mm") + " · " + row.kind.rawValue
                                                 + " " + row.value.won
                                         ).monospacedDigit()
-                                        Text(row.confirmed ? row.category : "검토함에 추가").font(.caption)
+                                        Text(row.confirmed ? row.category : "거래 제안에 추가").font(.caption)
                                     }
                                 }.navigationTitle("가져올 거래")
                             }
@@ -133,7 +133,7 @@ struct GoogleView: View {
                                         try await Store.shared.update { try preview.apply(to: &$0) }
                                         await state.refresh()
                                         finish(
-                                            "장부에 \(preview.confirmedCount)건, 검토함에 \(preview.reviewCount)건을 추가했어요."
+                                            "장부에 \(preview.confirmedCount)건, 거래 제안에 \(preview.reviewCount)건을 추가했어요."
                                         )
                                     }
                                 }.accessibilityIdentifier("applyImport")
@@ -151,7 +151,7 @@ struct GoogleView: View {
                                 }
                             }.disabled(!validLink)
                         } else {
-                            Button("확정 거래 \(archive.rows.count)건 내보내기") {
+                            Button("확정한 거래 \(archive.rows.count)건 내보내기") {
                                 work {
                                     let link = try await session.export(archive)
                                     finish("새 시트에 \(archive.rows.count)건을 저장했어요.", url: link)
@@ -172,7 +172,7 @@ struct GoogleView: View {
                 }
             }
         }.disabled(busy).navigationBarBackButtonHidden(busy)
-            .navigationTitle("가져오기 · 내보내기").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Google 시트 가져오기 · 내보내기").navigationBarTitleDisplayMode(.inline)
             .alert(
                 "작업을 마치지 못했어요",
                 isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })
@@ -212,7 +212,7 @@ struct GoogleView: View {
                 if failure == .changed { preview = nil }
                 if failure == .auth || failure == .access { session = nil }
                 problem = failure.localizedDescription
-            } catch { problem = "저장하지 못했어요. 기기 장부를 확인하고 다시 시도해 주세요." }
+            } catch { problem = "저장하지 못했어요. 내역을 확인하고 다시 시도해 주세요." }
         }
     }
 }
@@ -231,10 +231,10 @@ private struct BudgetView: View {
                 Button("저장") { apply(Int64(digits)) }.disabled(
                     !(1...Int64.limit).contains(Int64(digits) ?? 0))
                 if state.book.prefs.budgets[state.key] != nil {
-                    Button("예산 해제", role: .destructive) { apply(nil) }
+                    Button("예산 지우기", role: .destructive) { apply(nil) }
                 }
             }
-        }.navigationTitle("월 예산").onAppear {
+        }.navigationTitle("한 달 예산").onAppear {
             digits = state.book.prefs.budgets[state.key].map { String($0) } ?? ""
         }
     }
@@ -263,16 +263,16 @@ private struct RulesView: View {
                                 change(key, copy)
                             }
                         }
-                        Button(rule.excluded ? "통계에 포함" : "통계에서 제외") {
+                        Button(rule.excluded ? "합계에 넣기" : "합계에서 빼기") {
                             var copy = rule
                             copy.excluded.toggle()
                             change(key, copy)
                         }
-                        Button("규칙 해제", role: .destructive) { change(key, nil) }
+                        Button("자동 분류 끄기", role: .destructive) { change(key, nil) }
                     } label: {
                         VStack(alignment: .leading) {
                             Text(rule.scope)
-                            Text(rule.merchant + " · " + rule.category + (rule.excluded ? " · 통계 제외" : ""))
+                            Text(rule.merchant + " · " + rule.category + (rule.excluded ? " · 합계에서 뺌" : ""))
                                 .font(.caption)
                         }
                     }
@@ -286,12 +286,12 @@ private struct RulesView: View {
             ForEach(state.book.prefs.rules.keys.sorted(), id: \.self) { key in
                 Menu {
                     ForEach(categories, id: \.self) { category in Button(category) { update(key, category) } }
-                    Button("규칙 해제", role: .destructive) { update(key, nil) }
+                    Button("자동 분류 끄기", role: .destructive) { update(key, nil) }
                 } label: {
                     LabeledContent(key, value: state.book.prefs.rules[key] ?? "")
                 }
             }
-        }.navigationTitle("분류 규칙")
+        }.navigationTitle("사용처별 분류 설정")
     }
     private func change(_ key: String, _ value: Correction?) {
         Task {

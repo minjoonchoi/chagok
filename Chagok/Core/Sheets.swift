@@ -6,17 +6,17 @@ enum TransferError: Error, Equatable, LocalizedError {
     case limit, changed, empty
     var errorDescription: String? {
         switch self {
-        case .configuration: return "Google 설정이 필요해요. 앱의 OAuth 클라이언트 설정을 확인해 주세요."
-        case .auth: return "로그인과 시트 접근 권한을 확인해 주세요. 기기 장부는 그대로예요."
+        case .configuration: return "이 앱에서 Google 로그인을 아직 사용할 수 없어요. iPhone에 저장된 내역은 그대로예요."
+        case .auth: return "로그인과 시트 접근 권한을 확인해 주세요. iPhone에 저장한 내역은 그대로예요."
         case .access: return "문서를 열 수 없어요. 차곡에서 내보낸 계정과 링크를 확인해 주세요."
         case .read: return "시트를 읽지 못했어요. 인터넷 연결과 ‘거래’ 탭을 확인해 주세요."
-        case .write: return "내보내기 결과를 확인하지 못했어요. 다시 시도하기 전에 Google Drive에서 새 문서를 확인해 주세요."
+        case .write: return "시트가 만들어졌는지 확인하지 못했어요. 다시 내보내기 전에 Google 드라이브에 새 시트가 있는지 확인해 주세요."
         case .invalidLink: return "차곡에서 내보낸 Google 시트의 링크나 문서 ID를 입력해 주세요."
         case .invalidSheet: return "‘거래’ 탭의 열 제목과 순서를 확인해 주세요. 가져온 거래가 없어요."
-        case .row(let n): return "거래 탭 \(n)행의 값, ID 또는 환불 연결을 확인해 주세요. 기기 장부는 그대로예요."
+        case .row(let n): return "거래 탭 \(n)행의 값, ID 또는 환불 연결을 확인해 주세요. iPhone에 저장한 내역은 그대로예요."
         case .limit: return "한 번에 거래 49,999건까지 처리할 수 있어요."
         case .changed: return "미리보기 이후 장부가 바뀌었어요. 다시 미리보기를 열어 주세요."
-        case .empty: return "내보낼 확정 거래가 없어요."
+        case .empty: return "내보낼 거래가 없어요. 거래 제안을 먼저 확정해 주세요."
         }
     }
 }

@@ -35,7 +35,7 @@ struct AnalysisView: View {
                     ForEach(plan.pending, id: \.name) { payment in
                         LabeledContent(payment.name, value: payment.amount.won)
                     }
-                    Text("지난 두 달 같은 금액으로 낸 고정비 중 이달에 아직 기록되지 않은 금액을 뺐어요. 실제 지출에는 반영하지 않아요.")
+                    Text("지난 두 달 동안 같은 금액을 낸 고정비 중 이번 달에 아직 안 낸 것으로 보이는 금액을 미리 뺐어요. 쓴 돈에는 넣지 않았어요.")
                         .font(.caption).foregroundStyle(.secondary)
                 } label: {
                     VStack(alignment: .leading) {
@@ -43,7 +43,7 @@ struct AnalysisView: View {
                             plan.spendable < 0
                                 ? "예산보다 " + abs(plan.spendable).won + " 더 필요해요"
                                 : "오늘부터 하루 " + plan.daily.won + "씩 쓸 수 있어요")
-                        Text("남은 " + String(plan.days) + "일 · 예상 고정비 " + plan.reserved.won)
+                        Text("남은 " + String(plan.days) + "일 · 앞으로 낼 고정비 " + plan.reserved.won)
                             .font(.footnote).foregroundStyle(.secondary)
                     }.monospacedDigit()
                 }
@@ -54,7 +54,7 @@ struct AnalysisView: View {
                 } label: {
                     let kind = filter.fixed.map { $0 ? "고정비" : "변동비" } ?? "전체"
                     Label(
-                        kind + (filter.includeExcluded ? " · 제외 거래 포함" : "") + " · 초기화",
+                        kind + (filter.includeExcluded ? " · 합계에서 뺀 거래 포함" : "") + " · 조건 지우기",
                         systemImage: "xmark.circle")
                 }
             }
@@ -82,7 +82,7 @@ struct AnalysisView: View {
                         highlight = choice
                     }
             }
-            Section("분류별 순지출") {
+            Section("어디에 얼마나 썼나요?") {
                 if data.isEmpty { Text("이 기간에 지출이 없어요.").foregroundStyle(.secondary) }
                 let maxValue = max(Int64(1), data.map { abs($0.totals.spend) }.max() ?? 1)
                 ForEach(data) { part in
@@ -108,11 +108,11 @@ struct AnalysisView: View {
                 state.book.list(state.month, filter, now: state.clock, analysis: true),
                 includeExcluded: filter.includeExcluded)
             {
-                Section("이달의 퀴즈 · 지출 횟수") { QuizView(quiz: quiz).id(state.key) }
+                Section("이달의 퀴즈 · 결제 횟수") { QuizView(quiz: quiz).id(state.key) }
             }
-            Section("최근 6개월 순지출") { trend }
+            Section("최근 6개월 동안 쓴 돈") { trend }
             if !shops.isEmpty {
-                Section("상위 사용처") {
+                Section("많이 쓴 곳") {
                     ForEach(Array(shops.prefix(5))) { part in
                         NavigationLink {
                             BreakdownView(part: part)
@@ -128,12 +128,12 @@ struct AnalysisView: View {
                 ToolbarItem(placement: .principal) { MonthControl() }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Picker("비용", selection: $model.analysis.fixed) {
+                        Picker("지출 종류", selection: $model.analysis.fixed) {
                             Text("전체").tag(Bool?.none)
                             Text("고정비").tag(Optional(true))
                             Text("변동비").tag(Optional(false))
                         }
-                        Toggle("통계에서 제외한 거래 포함", isOn: $model.analysis.includeExcluded)
+                        Toggle("합계에서 뺀 거래도 보기", isOn: $model.analysis.includeExcluded)
                     } label: {
                         Image(
                             systemName: filter.active
@@ -192,7 +192,7 @@ struct AnalysisView: View {
         }
         return VStack {
             Chart(points) { item in
-                BarMark(x: .value("월", item.title), y: .value("순지출", item.totals.spend))
+                BarMark(x: .value("월", item.title), y: .value("쓴 돈", item.totals.spend))
                     .foregroundStyle(theme.ink.opacity(item.date == state.month ? 1 : 0.4))
                     .cornerRadius(5)
             }
@@ -244,7 +244,7 @@ private struct BreakdownView: View {
                                             ?? 31)) + "일까지"
                         } ?? "")
                         + (part.filter.fixed.map { $0 ? " · 고정비" : " · 변동비" } ?? "")
-                        + (part.filter.includeExcluded ? " · 제외 거래 포함" : "")
+                        + (part.filter.includeExcluded ? " · 합계에서 뺀 거래 포함" : "")
                 )
                 .font(.subheadline).foregroundStyle(.secondary)
                 Text(Totals(rows, include: true).spend.won).monospacedDigit().font(.title.bold())
@@ -261,13 +261,13 @@ private struct CategoryAnswerView: View {
     @State private var interpreting = false
     var body: some View {
         let category = CategoryChange.category(for: question) ?? choice
-        Section("분류별 변화") {
+        Section("어디에 더 쓰고 덜 썼나요?") {
             if let category {
                 let report = CategoryChange(
                     book: state.book, month: state.month, now: state.clock,
                     base: state.analysis, category: category)
                 if let delta = report.delta {
-                    let direction = delta == 0 ? "변동 없음" : abs(delta).won + (delta > 0 ? " 증가" : " 감소")
+                    let direction = delta == 0 ? "같아요" : abs(delta).won + (delta > 0 ? " 증가" : " 감소")
                     Text(category + " · " + direction).font(.headline).monospacedDigit()
                     if let split = report.breakdown { Text(split).font(.subheadline) }
                     if let cause = state.book.costChanges(
@@ -282,7 +282,7 @@ private struct CategoryAnswerView: View {
                 period(report.current, report: report)
                 period(report.previous, report: report)
             } else {
-                Text(interpreting ? "분류 확인 중…" : "궁금한 분류를 입력해 주세요. 예를 들어 ‘식비가 왜 늘었지?’")
+                Text(interpreting ? "어디에 쓴 돈인지 찾고 있어요…" : "궁금한 분류를 입력해 주세요. 예를 들어 ‘식비가 왜 늘었지?’")
             }
         }
         .task(id: question) {

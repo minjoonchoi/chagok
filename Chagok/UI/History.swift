@@ -18,7 +18,7 @@ struct HistoryView: View {
         ScrollViewReader { proxy in
             List {
                 if !state.loaded {
-                    ProgressView("장부 여는 중")
+                    ProgressView("내역을 불러오고 있어요")
                 } else {
                     Picker("내역 보기", selection: $calendarMode) {
                         Text("목록").tag(false)
@@ -34,7 +34,7 @@ struct HistoryView: View {
                         NavigationLink {
                             InboxView()
                         } label: {
-                            Label("거래 제안 \(pending)건 · 검토하기", systemImage: "tray.full")
+                            Label("거래 제안 \(pending)건 · 확인하기", systemImage: "tray.full")
                                 .font(.subheadline.weight(.medium)).foregroundStyle(theme.ink)
                         }.accessibilityIdentifier("reviewLink")
                     }
@@ -57,7 +57,7 @@ struct HistoryView: View {
                                 applyWords()
                             } label: {
                                 Label(
-                                    interpreting ? "조건 확인 중…" : (command ? "변경 미리보기" : "문장으로 검색"),
+                                    interpreting ? "조건 확인 중…" : (command ? "바뀔 내용 확인" : "문장으로 검색"),
                                     systemImage: "text.magnifyingglass"
                                 )
                                 .frame(minHeight: 44)
@@ -76,11 +76,11 @@ struct HistoryView: View {
                                 let sum = Totals(displayed, include: state.filter.excluded == true)
                                 VStack(alignment: .leading) {
                                     Text("검색 결과 \(displayed.count)건").bold()
-                                    Text("순지출 \(sum.spend.won) · 수입 \(sum.income.won)").font(.caption)
-                                    if state.filter.excluded == true { Text("통계 제외 거래만 합산").font(.caption) }
+                                    Text("쓴 돈 \(sum.spend.won) · 들어온 돈 \(sum.income.won)").font(.caption)
+                                    if state.filter.excluded == true { Text("합계에서 뺀 거래끼리만 더했어요").font(.caption) }
                                 }
                                 Spacer()
-                                Button("필터 초기화") {
+                                Button("조건 지우기") {
                                     state.filter = Filter()
                                     searching = false
                                 }.buttonStyle(.borderless)
@@ -98,7 +98,7 @@ struct HistoryView: View {
                         if state.filter.active || searching {
                             ContentUnavailableView(
                                 "일치하는 거래가 없어요", systemImage: "magnifyingglass",
-                                description: Text("검색어나 필터를 바꿔 보세요."))
+                                description: Text("검색어나 조건을 바꿔 보세요."))
                         } else if !state.book.rows.contains(where: { !$0.deleted }) {
                             VStack(alignment: .leading, spacing: 10) {
                                 Text("차곡이와 첫 거래를 기록해 볼까요?").font(.title3.bold())
@@ -109,7 +109,7 @@ struct HistoryView: View {
                                 .buttonStyle(.bordered).controlSize(.large)
                             }.padding(.vertical)
                             if state.book.prefs.lastInput == nil {
-                                NavigationLink(attempts.isEmpty ? "결제 알림으로 제안 받기" : "자동 기록 설정 이어가기") {
+                                NavigationLink(attempts.isEmpty ? "결제 알림으로 제안 받기" : "알림 연결 이어가기") {
                                     SetupView()
                                 }.accessibilityIdentifier("setupEntry")
                             }
@@ -147,22 +147,22 @@ struct HistoryView: View {
             ToolbarItem(placement: .principal) { MonthControl() }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Picker("유형", selection: $model.filter.kind) {
-                        Text("모든 유형").tag(Kind?.none)
+                    Picker("거래 종류", selection: $model.filter.kind) {
+                        Text("모든 거래").tag(Kind?.none)
                         ForEach(Kind.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
                     }
                     Picker("분류", selection: $model.filter.category) {
                         Text("모든 분류").tag(String?.none)
                         ForEach(categories, id: \.self) { Text($0).tag(Optional($0)) }
                     }
-                    Picker("통계", selection: $model.filter.excluded) {
+                    Picker("합계 포함 여부", selection: $model.filter.excluded) {
                         Text("전체 거래").tag(Bool?.none)
-                        Text("통계 포함").tag(Optional(false))
-                        Text("통계 제외").tag(Optional(true))
+                        Text("합계에 들어간 거래").tag(Optional(false))
+                        Text("합계에서 뺀 거래").tag(Optional(true))
                     }
                     Toggle("주말만", isOn: $model.filter.weekendOnly)
                     Toggle("배달만", isOn: $model.filter.deliveryOnly)
-                    Toggle("식대 표시 제외", isOn: $model.filter.omitMealAllowance)
+                    Toggle("식대 숨기기", isOn: $model.filter.omitMealAllowance)
                     Toggle("지출과 환불만", isOn: $model.filter.spendingOnly)
                     if state.filter.minimum != nil || state.filter.maximum != nil {
                         Button("금액 제한 해제") {
@@ -173,13 +173,13 @@ struct HistoryView: View {
                     if state.filter.fixed != nil {
                         Button("고정비·변동비 모두") { state.filter.fixed = nil }
                     }
-                    Button("필터 초기화") { state.filter = Filter() }
+                    Button("조건 지우기") { state.filter = Filter() }
                 } label: {
                     Image(
                         systemName: state.filter.active
                             ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 }
-                .accessibilityLabel("필터")
+                .accessibilityLabel("조건 선택")
             }
         }
         .searchable(
@@ -258,7 +258,7 @@ struct ReviewLine: View {
             if row.review == .duplicate, let prior = state.book.item(row.duplicateOf) {
                 Text("같은 거래인가요?").font(.headline)
                 Text(row.duplicateReason(prior)).font(.subheadline)
-                Text("같은 거래라면 먼저 들어온 내역을 남겨요. 별도 거래라면 두 건을 각각 처리해요.").font(.footnote)
+                Text("같은 거래라면 먼저 들어온 내역을 남겨요. 다른 거래라면 두 건을 각각 처리해요.").font(.footnote)
                 ViewThatFits {
                     HStack(alignment: .top) {
                         compare(prior)
@@ -273,14 +273,14 @@ struct ReviewLine: View {
                 }
                 HStack {
                     Button("같은 거래") { remove() }.buttonStyle(.borderedProminent)
-                    Button("별도 거래") {
+                    Button("다른 거래") {
                         if row.proposal?.warnings.isEmpty == false || row.key.isEmpty {
                             state.editor = row
                         } else if let move = row.move {
                             var copy = row
                             copy.review = move.incoming ? .incoming : .transfer
                             copy.duplicateOf = nil
-                            state.quick(copy, "별도 거래로 남겼어요")
+                            state.quick(copy, "두 거래를 따로 남겼어요")
                         } else if row.kind == .refund || row.amount == nil || row.kind == .transfer
                             || row.kind == .income
                         {
@@ -302,15 +302,15 @@ struct ReviewLine: View {
                         }
                     case .refund: Text("어떤 결제를 취소했나요?")
                     case .merchant: Text("어디에서 썼나요?")
-                    case .amount: Text("원화로 얼마인가요?")
+                    case .amount: Text("금액이 얼마인가요?")
                     default: Text("제안을 눌러 내용을 확인해 주세요.")
                     }
                 }
             }
             HStack {
-                Button(row.kind == .refund ? "원거래 찾기" : "직접 수정") { state.editor = row }
+                Button(row.kind == .refund ? "처음 결제한 내역 찾기" : "직접 수정") { state.editor = row }
                 Spacer()
-                if !compact { Button("제안 제외", role: .destructive) { remove() } }
+                if !compact { Button("제안 지우기", role: .destructive) { remove() } }
             }.buttonStyle(.borderless).font(.subheadline)
         }.buttonStyle(.bordered).controlSize(.large).padding(.vertical, 4)
     }
@@ -338,6 +338,6 @@ struct ReviewLine: View {
     private func remove() {
         var entry = row
         entry.deleted = true
-        state.quick(entry, "제외했어요")
+        state.quick(entry, "제안을 지웠어요")
     }
 }
