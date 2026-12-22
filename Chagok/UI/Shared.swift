@@ -286,10 +286,15 @@ struct LedgerSummary: View {
     }
     @ViewBuilder var figures: some View {
         if totals.income > 0 {
-            Text("수입 " + totals.income.won)
-            Text("수지 " + (totals.net > 0 ? "+" : "") + totals.net.won)
+            Text("들어온 돈 " + totals.income.won)
+            if totals.net < 0 {
+                Text("더 쓴 돈 " + (-totals.net).won)
+                    .accessibilityLabel("들어온 돈보다 " + (-totals.net).won + " 더 썼어요")
+            } else {
+                Text("쓰고 남은 돈 " + totals.net.won)
+            }
         } else {
-            Text(pulse.delta == nil ? pulse.basis : pulse.balance)
+            Text("아직 들어온 돈을 기록하지 않았어요")
         }
     }
 }
