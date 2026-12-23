@@ -7,6 +7,8 @@ struct Notice: Sendable {
     var source = "단축어"
     var time: Date?
     var eventKey: String?
+    // A model veto applies only to the additional, low-evidence formats below.
+    var informationOnly = false
     var text: String { [title, subtitle, body].joined(separator: "\n") }
 }
 
@@ -35,7 +37,12 @@ enum Parser {
     }
     private static let price = #"(?<![\d.,])(?:\d{1,3}(?:,\d{3})+|\d+)\s*원|₩\s*[\d,]+"#
     private static let noise = #"(?:남은\s*)?(?:잔액|한도|누적|잔고|이용가능액|이용가능금액|가용금액|총사용액)[^\d\n]{0,14}[\d,]+\s*원?"#
-    static func parse(_ notice: Notice, prefs: Preferences, now: Date) -> Entry? {
+    static func screeningInput(_ notice: Notice, now: Date) -> ProposalInput? {
+        guard let candidate = parse(notice, prefs: Preferences(), now: now, screeningOnly: true) else { return nil }
+        return ProposalInput(candidate)
+    }
+
+    static func parse(_ notice: Notice, prefs: Preferences, now: Date, screeningOnly: Bool = false) -> Entry? {
         let original = notice.text.precomposedStringWithCanonicalMapping
             .replacingOccurrences(of: #"\p{Cf}"#, with: "", options: .regularExpression)
         guard
@@ -66,6 +73,11 @@ enum Parser {
                 #"예정|결제\s*요청|송금\s*요청|취소\s*요청|결제일\s*안내|청구\s*안내"#
             )
         else { return nil }
+        // A price in a hypothetical offer, bill summary or payment request isn't a transaction.
+        if matches(#"결제(?:하시면|하면|\s*시(?:에|\s|$))|구매(?:하시면|하면)|승인\s*요청|결제\s*대기|송금\s*대기|입금\s*요청|예약\s*(?:접수|등록)|결제해\s*주세요|결제\s*유도"#)
+            && !matches(#"(?:승인|결제|취소|출금|환불)\s*(?:완료|됐어요|되었습니다)"#) { return nil }
+        if matches(#"(?:이번\s*달|이달|이번\s*주|월간|누적|총)\s*(?:카드\s*)?(?:이용|결제|지출|사용|소비|입금|출금)\s*(?:금액|합계|내역|액|총액|요약)|(?:결제|사용|소비)\s*리포트"#)
+            && !matches(#"승인|일시불|취소|환불|결제\s*완료"#) { return nil }
         let refund = matches("취소|환불")
         let internalMove = matches(#"내\s*계좌\s*(?:간|로)|카드\s*대금|카드값"#)
         let incoming = matches(#"입금|급여|월급|받았습니다|받았어요|님이[^\n]{0,36}보냈|들어왔어요"#)
@@ -73,11 +85,16 @@ enum Parser {
         let transfer = matches("송금|이체|출금|보냈|보내기|빠져나갔")
         let uncertain = !(refund || internalMove || incoming || payment || transfer)
         if uncertain {
-            // Keep plausible unfamiliar transaction language for a human decision.
-            guard matches(#"(?:에서|에게|으로|한테|님이|출금액|이용액|지출|지급|인출|납부|차감|정산|지불|매입|빠졌|사용액|거래완료|결제처|빠져갔|빠져나왔|이용하셨|사용하셨|구매하셨|처리됐|지불하셨|거래가 완료|이용 완료|차감완료|지불완료|이용하신|빠져나간|정상처리)"#),
-                !matches(#"예상|예고|가능|예정|포인트|적립|준비|요청|대출|혜택|쿠폰|할인받|이벤트|안내|명세서|이번\s*달|총\s*사용|이용\s*한도|잔액|잔고|적립금|포인트|추천|청구서|받으세요"#)
-            else { return nil }
-        }
+            guard !matches(#"예상|예고|가능|예정|포인트|적립|준비|요청|대출|혜택|쿠폰|할인받|이벤트|안내|명세서|이번\s*달|총\s*사용|이용\s*한도|잔액|잔고|적립금|포인트|추천|청구서|받으세요"#) else { return nil }
+            // Preserve existing candidates without waiting on a model. Only screen new
+            // formats with a transaction marker or a time-stamped card/merchant line.
+            let familiar = matches(#"(?:에서|에게|으로|한테|님이|출금액|이용액|지출|지급|인출|납부|차감|정산|지불|매입|빠졌|사용액|거래완료|결제처|빠져갔|빠져나왔|이용하셨|사용하셨|구매하셨|처리됐|지불하셨|거래가 완료|이용 완료|차감완료|지불완료|이용하신|빠져나간|정상처리)"#)
+            if !familiar {
+                let contextual = matches(#"가맹점|매장명|이용처|거래처|인출됨|자동이체됨|정상처리됨|지갑에서|(?i:debit(?:ed)?|charged|paid|credited)"#)
+                    || (matches(#"\d{1,2}:\d{2}"#) && matches(#"카드|체크|페이|은행|국내|해외"#))
+                guard contextual, !notice.informationOnly else { return nil }
+            } else if screeningOnly { return nil }
+        } else if screeningOnly { return nil }
         let clean = text.replacingOccurrences(
             of: #"(?:이용\s*)?한도\s*잔여액"#, with: "한도", options: .regularExpression
         )

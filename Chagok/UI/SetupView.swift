@@ -6,7 +6,7 @@ struct SetupView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(Wallet.self) private var state
     @Environment(\.openURL) private var openURL
-    @AppStorage("haru.setup.source") private var selection = ShortcutSource.toss.rawValue
+    @AppStorage("haru.setup.source") private var selection = ShortcutSource.multiple.rawValue
     @AppStorage("haru.setup.attempts") private var stored = Data()
     @AppStorage("haru.setup.manual") private var manual = false
     @State private var demo: Entry?
@@ -16,7 +16,7 @@ struct SetupView: View {
     @State private var adjusting = false
     @State private var showManual = false
     @State private var alternate = false
-    private var source: ShortcutSource { ShortcutSource(rawValue: selection) ?? .toss }
+    private var source: ShortcutSource { ShortcutSource(rawValue: selection) ?? .multiple }
     private var attempts: [String: SetupAttempt] {
         (try? JSONDecoder().decode([String: SetupAttempt].self, from: stored)) ?? [:]
     }
@@ -36,15 +36,25 @@ struct SetupView: View {
                     if !progress.hasAttempt && !typeSize.isAccessibilitySize {
                         SceneFriend(scene: .shortcut).frame(width: 56, height: 52)
                     }
-                    Picker("알림을 받을 앱이나 문자", selection: $selection) {
-                        ForEach(ShortcutSource.allCases) { Text($0.rawValue).tag($0.rawValue) }
+                    Picker("연결할 알림", selection: $selection) {
+                        Text("금융 앱 여러 개").tag(ShortcutSource.multiple.rawValue)
+                        Text("거래 문자").tag(ShortcutSource.sms.rawValue)
+                        Section("앱 하나만 연결") {
+                            ForEach(ShortcutSource.allCases.filter { $0 != .multiple && $0 != .sms }) {
+                                Text($0.rawValue).tag($0.rawValue)
+                            }
+                        }
                     }.accessibilityIdentifier("financeSource")
                 }
             } footer: {
                 Text(
-                    "알림을 받으면 거래를 제안해요. 확정해야 내역에 남아요. 토스와 카드사 중 한 곳부터 연결하세요. 여러 앱을 연결할 때는 출처에 각 앱 이름을 넣어 주세요. 겹치는 기록은 ‘거래 제안’에서 비교할 수 있어요."
+                    source == .multiple
+                        ? "단축어 하나로 카드사와 은행 알림을 함께 받아요. 거래로 보이는 알림만 제안하고, 확정해야 내역에 남아요."
+                        : source == .sms ? "금융사에서 보낸 문자만 따로 연결해 주세요."
+                        : "여러 앱을 쓰려면 위에서 ‘금융 앱 여러 개’를 선택하세요. 기존 단축어도 그대로 쓸 수 있어요."
                 )
             }
+            multipleControls
             if progress.hasAttempt && !adjusting {
                 followUp
             } else {
@@ -53,7 +63,7 @@ struct SetupView: View {
                         Button("준비된 단축어 추가", systemImage: "square.and.arrow.down") {
                             start(.template, url: link)
                         }.buttonStyle(.borderedProminent).controlSize(.large)
-                        Text("가져온 단축어의 앱을 \(selection)로 선택하고 자동화를 켜세요. 본문과 제목은 미리 연결해 두었어요.").font(.footnote)
+                        Text(source == .multiple ? "앱 이름 옆 +로 금융 앱을 추가하고 자동화를 켜세요. 본문과 제목은 연결돼 있어요." : "가져온 단축어의 앱을 \(selection)로 선택하고 자동화를 켜세요. 본문과 제목은 미리 연결해 두었어요.").font(.footnote)
                         Button("다른 방법으로 연결") { alternate = true }
                     }
                 } else {
@@ -80,7 +90,7 @@ struct SetupView: View {
                         }
                     } else {
                         Section {
-                            Button("동작 이름 복사하고 단축어 열기", systemImage: "square.on.square") {
+                            Button(source == .multiple ? "동작 이름 복사하고 새 단축어 열기" : "동작 이름 복사하고 단축어 열기", systemImage: "square.on.square") {
                                 start(.manual, url: ShortcutSource.create, copy: ShortcutSource.action)
                             }.accessibilityIdentifier("manualSetup").buttonStyle(.borderedProminent)
                                 .controlSize(.large)
@@ -155,13 +165,46 @@ struct SetupView: View {
         }
     }
 
+    @ViewBuilder private var multipleControls: some View {
+        if source == .multiple {
+            Section {
+                if progress.hasAttempt || attempts.keys.contains(where: { $0 != ShortcutSource.sms.rawValue }) {
+                    Button("기존 단축어에 앱 추가하기", systemImage: "plus.circle") {
+                        if progress.hasAttempt { open(ShortcutSource.resume) }
+                        else { start(.manual, url: ShortcutSource.resume) }
+                    }.accessibilityIdentifier("addFinanceApp")
+                    Text("쓰던 단축어를 편집하고 알림을 받는 앱 이름 옆 +를 누르세요. 출처에 직접 쓴 앱 이름은 지우세요. 같은 앱이 연결된 다른 자동화는 중복 실행되지 않게 꺼 주세요.")
+                        .font(.footnote)
+                } else {
+                    Text("단축어에서 알림을 받을 금융 앱만 선택하세요. 메신저 전체를 연결할 필요는 없어요.")
+                        .font(.footnote)
+                    Button("이미 만든 단축어에 앱 추가하기") { start(.manual, url: ShortcutSource.resume) }
+                        .accessibilityIdentifier("addFinanceApp")
+                }
+            }
+        } else if source.isNamed && progress.hasAttempt {
+            Button("이 단축어로 다른 금융 앱도 받기") {
+                let target = progress.attempt?.method == .description
+                    ? progress.attempt?.editURL(for: source) : nil
+                selection = ShortcutSource.multiple.rawValue
+                start(.manual, url: target ?? ShortcutSource.resume, forSource: .multiple)
+            }
+        }
+    }
+
     @ViewBuilder private var steps: some View {
-        Text(
-            source == .sms
-                ? "1. ‘메시지를 받을 때’에서 금융사 발신자만 지정하세요."
-                : "1. ‘알림을 받을 때’에서 \(source.isNamed ? selection : "금융 앱 한 곳")만 선택하세요. 문구 필터는 비워 두세요.")
-        Text("2. 동작 검색에 복사한 ‘금융 알림 기록’을 붙여넣고 추가하세요.")
-        Text("3. 본문 칸에서 ‘단축어 입력’을 지우고 변수 선택 → \(source.mapping)을 고르세요.")
+        if source == .multiple {
+            Text("1. 자동화 → ‘알림을 받을 때’에서 금융 앱을 고르고 +로 다른 앱을 추가하세요. 문구 조건은 비워 두세요.")
+            Text("2. ‘금융 알림 기록’을 한 번만 추가하세요. 본문과 제목에 각각 ‘알림 → 본문’, ‘알림 → 제목’을 연결하세요.")
+            Text("3. 출처는 앱 이름 변수가 보일 때만 연결하세요. 자동화를 켜고 ‘실행 전 확인’이 보이면 끄세요.")
+        } else {
+            Text(
+                source == .sms
+                    ? "1. ‘메시지를 받을 때’에서 금융사 발신자만 지정하세요."
+                    : "1. ‘알림을 받을 때’에서 \(source.isNamed ? selection : "금융 앱 한 곳")만 선택하세요. 문구 필터는 비워 두세요.")
+            Text("2. 동작 검색에 복사한 ‘금융 알림 기록’을 붙여넣고 추가하세요.")
+            Text("3. 본문 칸에서 ‘단축어 입력’을 지우고 변수 선택 → \(source.mapping)을 고르세요.")
+        }
         DisclosureGroup("각 칸에 넣을 내용") {
             ForEach(source.fields, id: \.name) { field in
                 LabeledContent(field.name, value: field.value)
@@ -169,6 +212,7 @@ struct SetupView: View {
             Text(
                 source == .sms
                     ? "출처는 ‘거래 문자’라고 입력하세요. 다른 칸은 비워 두세요."
+                    : source == .multiple ? "‘단축어 입력’ 대신 알림 변수를 고르세요. 출처에 특정 앱 이름을 직접 쓰지 마세요."
                     : "출처에는 앱 이름을 직접 쓰세요. 부제와 날짜가 없으면 비워 두세요. ‘매번 묻기’는 사용하지 마세요."
             )
             .font(.footnote)
@@ -193,27 +237,29 @@ struct SetupView: View {
             if let receipt = progress.latest {
                 Text(
                     Seoul.stamp(receipt.time)
-                        + (progress.unidentified == nil ? " · 출처 " + selection : " · 출처 미지정")
+                        + (progress.latestOrigin.map { " · " + $0 } ?? " · 앱 이름 없음")
                 )
                 .font(.subheadline).foregroundStyle(.secondary)
-                if progress.unidentified != nil { Text("출처가 없어 어느 앱의 자동화인지는 확인할 수 없어요.").font(.footnote) }
+                if source == .multiple { Text("이 기기로 전달된 금융 알림을 모아 보여요. 단축어에 등록한 앱 목록은 확인할 수 없어요.").font(.footnote) }
+                else if progress.unidentified != nil { Text("출처가 없어 어느 앱의 자동화인지는 확인할 수 없어요.").font(.footnote) }
                 Text(receipt.detail(for: source))
                 if !state.book.inbox.isEmpty { NavigationLink("거래 제안 보기") { InboxView() } }
             } else {
-                Text("자동화를 켜고 실행 전 확인을 끈 뒤 실제 거래 알림을 받아 보세요. 편집기의 실행 버튼으로는 알림 내용이 전달되지 않아요.")
+                if source == .multiple { steps }
+                Text("자동화를 켜고 실제 거래 알림을 받아 보세요. 편집기에서 직접 실행하면 알림 내용은 전달되지 않아요.")
             }
-            if progress.latest == nil {
+            if progress.latest == nil && source != .multiple {
                 shortcutControls
             }
             DisclosureGroup("설명 칸이 없거나 제안이 안 와요", isExpanded: $showManual) {
-                if progress.latest != nil { shortcutControls }
-                steps
+                if progress.latest != nil && source != .multiple { shortcutControls }
+                if source != .multiple || progress.latest != nil { steps }
                 Button("동작 이름 복사") {
                     copy(ShortcutSource.action)
                     warning = "금융 알림 기록을 복사했어요."
                 }
             }
-            Button("연결 방법 다시 선택") {
+            Button(source == .multiple ? "새 단축어 설정 방법 보기" : "연결 방법 다시 선택") {
                 adjusting = true
                 manual = true
             }
@@ -241,14 +287,15 @@ struct SetupView: View {
                 .localOnly: true, .expirationDate: Date().addingTimeInterval(600),
             ])
     }
-    private func start(_ method: SetupMethod, url: URL, copy text: String? = nil) {
+    private func start(_ method: SetupMethod, url: URL, copy text: String? = nil, forSource target: ShortcutSource? = nil) {
         #if DEBUG
             if !ProcessInfo.processInfo.arguments.contains("-mockShortcutLaunch"), let text { copy(text) }
         #else
             if let text { copy(text) }
         #endif
         var next = attempts
-        next[selection] = SetupAttempt(method: method, started: Date(), createdName: source.shortcutName)
+        let selected = target ?? source
+        next[selected.rawValue] = SetupAttempt(method: method, started: Date(), createdName: selected.shortcutName)
         guard let encoded = try? JSONEncoder().encode(next) else { return }
         let previous = stored
         stored = encoded

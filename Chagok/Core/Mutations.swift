@@ -18,7 +18,9 @@ extension Ledger {
                 || (prior.dayOnly && Seoul.calendar.isDate(prior.date, inSameDayAs: row.date))
         else { return false }
         if !row.paymentKey.isEmpty && prior.paymentKey == row.paymentKey { return true }
-        return prior.source != row.source && !prior.dayOnly
+        // Two unlabelled shortcut calls may come from different apps. Flag them
+        // for comparison; never use these weak signals as an idempotency key.
+        return (prior.source != row.source || row.source == "단축어" || row.source.isEmpty) && !prior.dayOnly
             && (row.kind == .expense || row.move != nil || row.kind == .refund)
     }
     func duplicate(for row: Entry) -> Entry? {

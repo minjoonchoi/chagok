@@ -76,7 +76,7 @@ extension Entry {
             return a.incoming == b.incoming
         }
         if let side = move ?? other.move, !side.incoming, kind == .expense || other.kind == .expense,
-            !linked && !other.linked && source != other.source && !paymentKey.isEmpty
+            !linked && !other.linked && (source != other.source || source == "단축어" || source.isEmpty) && !paymentKey.isEmpty
                 && paymentKey == other.paymentKey
         {
             return true

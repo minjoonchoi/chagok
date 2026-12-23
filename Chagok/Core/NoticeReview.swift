@@ -106,13 +106,22 @@ struct ProposalHint: Sendable {
     var amountIndex = 0
     var nameIndex = 0
     var kind = ""
+    var informationOnly = false
+}
+
+extension Notice {
+    mutating func screen(with hint: ProposalHint?) {
+        // Contradictory answers and incomplete output always go to human review.
+        informationOnly = hint?.informationOnly == true && hint?.kind == ""
+            && hint?.amountIndex == 0 && hint?.nameIndex == 0 && hint?.merchant == ""
+    }
 }
 
 extension Ledger {
     // The transaction must still be the exact untouched draft used to prompt the model.
     @discardableResult
     mutating func applyHint(_ hint: ProposalHint, to input: ProposalInput) throws -> Bool {
-        guard var row = item(input.id), row.revision == input.revision, row.revision == 1,
+        guard !hint.informationOnly, var row = item(input.id), row.revision == input.revision, row.revision == 1,
             row.proposal != nil, !row.linked, row.review != .duplicate, row.kind == .expense,
             row.move == nil, !Task.isCancelled
         else { return false }

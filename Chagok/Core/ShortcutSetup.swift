@@ -2,6 +2,7 @@ import Foundation
 
 // Catalog labels are for building instructions only. They are not a list of verified integrations.
 enum ShortcutSource: String, CaseIterable, Codable, Identifiable {
+    case multiple = "금융 앱 여러 개"
     case toss = "토스"
     case kakao = "카카오뱅크"
     case kb = "KB스타뱅킹"
@@ -20,11 +21,11 @@ enum ShortcutSource: String, CaseIterable, Codable, Identifiable {
     case sms = "거래 문자"
 
     var id: String { rawValue }
-    var isNamed: Bool { self != .other && self != .sms }
+    var isNamed: Bool { self != .other && self != .sms && self != .multiple }
     static let action = "금융 알림 기록"
     static let create = URL(string: "shortcuts://create-shortcut")!
     static let resume = URL(string: "shortcuts://")!
-    var shortcutName: String { "차곡 " + rawValue + " 기록" }
+    var shortcutName: String { self == .multiple ? "차곡 금융 알림" : "차곡 " + rawValue + " 기록" }
     var edit: URL { editURL(named: shortcutName) }
     func editURL(named name: String) -> URL {
         var parts = URLComponents()
@@ -45,6 +46,12 @@ enum ShortcutSource: String, CaseIterable, Codable, Identifiable {
     }
     var mapping: String { self == .sms ? "메시지 → 콘텐츠" : "알림 → 본문" }
     var fields: [(name: String, value: String)] {
+        if self == .multiple {
+            return [
+                ("본문", mapping), ("제목", "알림 → 제목"), ("출처", "앱 이름 변수가 없으면 빈칸"),
+                ("부제", "알림 → 부제 (선택)"), ("시각", "알림 → 날짜 (선택)"),
+            ]
+        }
         if self == .sms { return [("본문", mapping), ("출처", rawValue)] }
         return [
             ("본문", mapping), ("제목", "알림 → 제목"), ("출처", isNamed ? rawValue : "금융 앱 이름"),
@@ -53,7 +60,7 @@ enum ShortcutSource: String, CaseIterable, Codable, Identifiable {
     }
     // Never consume a user-entered URL or execute a remote workflow. Only open the import page.
     func importPage(_ configured: [String: String]) -> URL? {
-        guard isNamed, let value = configured[rawValue],
+        guard isNamed || self == .multiple, let value = configured[rawValue],
             value.wholeMatch(of: #/https:\/\/www\.icloud\.com\/shortcuts\/[0-9a-fA-F]{32}/#) != nil
         else { return nil }
         return URL(string: value)
@@ -101,7 +108,7 @@ struct ShortcutReceipt: Codable, Equatable, Sendable {
     static func bucket(_ source: String) -> String {
         let key = Parser.normalize(source)
         return ShortcutSource.allCases.first {
-            $0 != .other && Parser.normalize($0.rawValue) == key
+            $0 != .other && $0 != .multiple && Parser.normalize($0.rawValue) == key
         }?.rawValue ?? "unattributed"
     }
 
@@ -194,6 +201,7 @@ extension Ledger {
         let count = rows.count
         var receipts = prefs.receipts ?? [:]
         let previous = receipts[input.bucket]
+        let lastInput = prefs.lastInput
         let result: ShortcutReceipt.Outcome
         if input.empty {
             result = .empty
@@ -212,16 +220,27 @@ extension Ledger {
             }
         }
         let event = ShortcutReceipt.Event(time: now, outcome: result)
-        var activity = previous?.recent(at: now) ?? []
+        // A model-assisted delivery can finish behind a newer, rule-only one.
+        prefs.lastInput = max(lastInput ?? now, now)
+        let newest = max(previous?.time ?? now, now)
+        var activity = previous?.recent(at: newest) ?? []
         activity.append(event)
-        let receipt = ShortcutReceipt(
+        var receipt = ShortcutReceipt(
             time: now, outcome: result, bodyPresent: input.bodyPresent, titlePresent: input.titlePresent,
             lastRecorded: event.stored ? now : previous?.lastRecorded,
             lastDuplicate: result == .duplicate || result == .repeated ? now : previous?.lastDuplicate,
             lastInput: input.empty ? previous?.lastInput : now, activity: activity)
+        let title = receipt.title
+        if var latest = previous, latest.time > now {
+            latest.activity = activity.filter { $0.time > newest - 86400 }.sorted { $0.time < $1.time }
+            latest.lastRecorded = [latest.lastRecorded, receipt.lastRecorded].compactMap { $0 }.max()
+            latest.lastDuplicate = [latest.lastDuplicate, receipt.lastDuplicate].compactMap { $0 }.max()
+            latest.lastInput = [latest.lastInput, receipt.lastInput].compactMap { $0 }.max()
+            receipt = latest
+        }
         receipts[input.bucket] = receipt
         prefs.receipts = receipts
-        return receipt.title
+        return title
     }
 }
 
@@ -229,14 +248,36 @@ struct SetupProgress {
     let source: ShortcutSource
     let attempt: SetupAttempt?
     let prefs: Preferences
+    // Multiple automations may report to the same intent. Show observed deliveries,
+    // never infer which apps are configured or which shortcut produced an event.
+    private var observed: [(key: String, value: ShortcutReceipt)] {
+        guard source == .multiple, let start = attempt?.started else { return [] }
+        return (prefs.receipts ?? [:]).filter {
+            $0.key != ShortcutSource.sms.rawValue && $0.value.time >= start
+        }.sorted { $0.value.time > $1.value.time }
+    }
+    var latestOrigin: String? {
+        guard source == .multiple else { return match == nil ? nil : source.rawValue }
+        guard let key = observed.first?.key, key != "unattributed" else { return nil }
+        return key
+    }
     var match: ShortcutReceipt? {
+        if source == .multiple {
+            let recent = observed.map { $0.value }
+            guard let start = attempt?.started, var summary = recent.first else { return nil }
+            summary.lastRecorded = recent.compactMap(\.lastRecorded).filter { $0 >= start }.max()
+            summary.lastDuplicate = recent.compactMap(\.lastDuplicate).filter { $0 >= start }.max()
+            summary.lastInput = recent.compactMap(\.lastInput).filter { $0 >= start }.max()
+            summary.activity = recent.flatMap { $0.activity ?? [] }.filter { $0.time >= start }
+            return summary
+        }
         guard source != .other, let r = prefs.receipts?[source.rawValue],
             r.time >= (attempt?.started ?? .distantPast)
         else { return nil }
         return r
     }
     var unidentified: ShortcutReceipt? {
-        guard match == nil, let attempt, let r = prefs.receipts?["unattributed"], r.time >= attempt.started
+        guard source != .multiple, source != .sms, match == nil, let attempt, let r = prefs.receipts?["unattributed"], r.time >= attempt.started
         else { return nil }
         return r
     }

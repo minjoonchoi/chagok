@@ -361,6 +361,19 @@ import XCTest
         XCTAssertTrue(normal.buttons["reviewLink"].waitForExistence(timeout: 7))
         capture("10-local")
     }
+    func testSharedShortcutGuidance() {
+        let app = launch(["-mockShortcutLaunch", "-haru.setup.source", "금융 앱 여러 개", "-haru.setup.attempts", ""])
+        let entry = app.descendants(matching: .any)["setupEntry"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        entry.tap()
+        let create = app.buttons["manualSetup"]
+        for _ in 0..<3 where !create.isHittable { app.swipeUp() }
+        create.tap()
+        let status = app.descendants(matching: .any)["setupStatus"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.label.contains("첫 알림"))
+        XCTAssertTrue(app.buttons["addFinanceApp"].exists)
+    }
     func testGuidedSetupAndResume() {
         let app = launch([
             "-mockShortcutLaunch", "-haru.setup.source", "토스", "-haru.setup.manual", "NO",

@@ -182,3 +182,79 @@ import Testing
     _ = try ledger.receive(delivery)
     #expect(ledger.rows.last?.original == original.id)
 }
+
+@Test func sharedShortcutHasNoFixedOriginAndSummarizesOnlyObservedPushes() throws {
+    let fields = Dictionary(uniqueKeysWithValues: ShortcutSource.multiple.fields.map { ($0.name, $0.value) })
+    #expect(fields["본문"] == "알림 → 본문" && fields["제목"] == "알림 → 제목")
+    #expect(fields["출처"]?.contains("빈칸") == true)
+    #expect(ShortcutSource.multiple.instruction == nil)
+    var book = Ledger()
+    let start = SetupAttempt(method: .manual, started: noon)
+    func status() -> SetupProgress { SetupProgress(source: .multiple, attempt: start, prefs: book.prefs) }
+    _ = try book.receive(Notice(body: "어제카페 900원 승인", source: "토스"), now: noon - 10)
+    _ = try book.receive(Notice(body: "문자상점 800원 승인", source: "거래 문자"), now: noon + 1)
+    #expect(status().latest == nil)
+    _ = try book.receive(Notice(body: "봄식당 1200원 승인", source: "토스"), now: noon + 2)
+    _ = try book.receive(Notice(body: "오늘카페 8000원 승인", source: "현대카드"), now: noon + 3)
+    #expect(status().latestOrigin == "현대카드")
+    _ = try book.receive(Notice(body: "인증번호 123456"), now: noon + 4)
+    let latest = try #require(status().latest)
+    #expect(status().latestOrigin == nil && latest.outcome == .ignored)
+    #expect(latest.lastRecorded == noon + 3 && latest.recent(at: noon + 5).count == 3)
+    #expect(latest.recent(at: noon + 5).filter(\.stored).count == 2)
+    #expect(Totals(book.rows).spend == 0)
+}
+
+@Test func delayedDeliveryCannotEraseNewerActivity() throws {
+    var book = Ledger()
+    _ = try book.receive(Notice(body: "봄식당 결제 5000원"), now: noon + 2)
+    _ = try book.receive(Notice(body: "가맹점 달빛점 7000원"), now: noon)
+    let receipt = try #require(book.prefs.receipts?["unattributed"])
+    #expect(receipt.time == noon + 2 && receipt.lastRecorded == noon + 2)
+    #expect(receipt.recent(at: noon + 3).count == 2 && book.inbox.count == 2)
+}
+
+@Test func sharedShortcutWithoutAppNameFlagsPossibleOverlapButDoesNotMerge() throws {
+    var book = Ledger()
+    _ = try book.receive(Notice(title: "봄식당", body: "카드 승인 12500원"), now: noon)
+    _ = try book.receive(Notice(title: "다른식당", body: "결제 12500원"), now: noon + 60)
+    #expect(book.rows.count == 2 && book.rows.last?.review == .duplicate)
+    #expect(book.rows.last?.duplicateOf == book.rows.first?.id)
+    #expect(book.rows.allSatisfy { !$0.confirmed && !$0.deleted })
+}
+
+@Test func extraNoticeFormatsAreRedactedAndFailToReview() throws {
+    var notice = Notice(title: "체크카드", body: "달빛상점 12:30 6,500원 잔액 530,000원")
+    let input = try #require(Parser.screeningInput(notice, now: noon))
+    #expect(input.amounts == [6500] && input.context.contains("[금액1]"))
+    #expect(!input.context.contains("530") && !input.context.contains("6,500"))
+    let answers: [ProposalHint?] = [nil, ProposalHint(), ProposalHint(amountIndex: 1, informationOnly: true)]
+    for hint in answers {
+        var book = Ledger()
+        notice.screen(with: hint)
+        _ = try book.receive(notice, now: noon)
+        let draft = try #require(book.inbox.first)
+        #expect(draft.needsKindChoice && !draft.selectable && draft.amount == 6500)
+    }
+    notice.screen(with: ProposalHint(informationOnly: true))
+    var book = Ledger()
+    _ = try book.receive(notice, now: noon)
+    #expect(book.rows.isEmpty && book.prefs.receipts?["unattributed"]?.outcome == .ignored)
+    var strong = card
+    strong.screen(with: ProposalHint(informationOnly: true))
+    #expect(Parser.screeningInput(strong, now: noon) == nil)
+    _ = try book.receive(strong, now: noon + 1)
+    #expect(book.inbox.count == 1 && book.inbox.first?.amount == 12500)
+}
+
+@Test func screeningSkipsOffersAndSummariesBeforeInference() throws {
+    for text in [
+        "지금 결제하면 5,000원 할인", "이번 달 카드 이용금액 850,000원", "결제 예정 금액 120,000원",
+        "가맹점 12:30 인증번호 111222 1,000원", "카드 승인 요청 2,000원", "쿠폰으로 5,000원 받으세요",
+        "이번 달 결제 합계 340,000원", "5,000원 결제 거절", "카드 12:30 잔액 12,000원",
+    ] {
+        let notice = Notice(body: text)
+        #expect(Parser.screeningInput(notice, now: noon) == nil)
+        #expect(Parser.parse(notice, prefs: Preferences(), now: noon) == nil)
+    }
+}
